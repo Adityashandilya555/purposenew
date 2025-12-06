@@ -1,11 +1,30 @@
+# Purpose
 
-  # purpose
+A social platform with AI-powered "Purpose Rooms" for focused conversations, user profiles, connections, and a personal wall.
 
-  This is a code bundle for purpose. The original project is available at https://www.figma.com/design/arzklmnvPurdSiTUN4OyI0/purpose.
+## Quick Start
 
-  ## Running the code
+```bash
+npm install
+npm run dev
+```
 
-  Run `npm i` to install the dependencies.
+## Documentation
 
-  Run `npm run dev` to start the development server.
-  
+See **[PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)** for complete documentation including:
+
+- Database schema & tables
+- Supabase authentication setup
+- Gemini AI integration & prompts
+- Component architecture
+- Environment configuration
+
+## Tech Stack
+
+- **Frontend:** React + TypeScript + Vite  
+- **Database/Auth:** Supabase  
+- **AI:** Google Gemini API
+
+## Original Design
+
+[Figma Design](https://www.figma.com/design/arzklmnvPurdSiTUN4OyI0/purpose)

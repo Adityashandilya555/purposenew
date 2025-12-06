@@ -1,16 +1,20 @@
 import { useState, useEffect } from 'react';
-import { Bell, Search, MapPin, Users, MessageCircle, Share2, Bookmark, TrendingUp, X, Image, BarChart3, FileText, Home, LogOut, Loader2 } from 'lucide-react';
-import { Button } from './components/ui/button';
+import { Users, MessageCircle, Share2, Bookmark, TrendingUp, Search, Home, LogOut, Loader2, Plus, Trash2 } from 'lucide-react';
 import { Input } from './components/ui/input';
-import { Avatar } from './components/ui/avatar';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from './components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog';
-import { Checkbox } from './components/ui/checkbox';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import SignIn from './components/auth/SignIn';
 import SignUp from './components/auth/SignUp';
 import { supabase } from './lib/supabase';
 import { toast } from 'sonner';
+import { CreateRoomDialog } from './components/rooms/CreateRoomDialog';
+import { ChatInterface } from './components/rooms/ChatInterface';
+import { roomStore, toRoomData } from './lib/roomStore';
+import { Feed } from './components/wall/Feed';
+import { ConnectionsFeed } from './components/wall/ConnectionsFeed';
+import { ProfilePictureUpload } from './components/wall/ProfilePictureUpload';
+import { ProfileHeader } from './components/profile';
+import { NotificationsDropdown } from './components/notifications';
 
 type ViewMode = 'profile' | 'purpose' | 'feed';
 type ProfileTab = 'threads' | 'wall' | 'connections';
@@ -27,9 +31,16 @@ interface Thread {
   trending?: boolean;
 }
 
-interface TrendingTopic {
+// TrendingTopic interface removed - unused
+
+interface PurposeRoom {
+  id: string;
   name: string;
-  posts: string;
+  description: string;
+  inference_rules: string;
+  color: string;
+  created_by: string;
+  created_at: string;
 }
 
 const mockThreads: Thread[] = [
@@ -73,28 +84,9 @@ const mockThreads: Thread[] = [
   }
 ];
 
-const purposeRooms = [
-  { name: 'AI Revolution', members: 234, color: 'from-purple-400 to-purple-600' },
-  { name: 'Web3 Future', members: 189, color: 'from-blue-400 to-blue-600' },
-  { name: 'Climate Tech', members: 156, color: 'from-green-400 to-green-600' },
-  { name: 'Remote Work', members: 312, color: 'from-orange-400 to-orange-600' },
-  { name: 'UX Design', members: 267, color: 'from-pink-400 to-pink-600' },
-  { name: 'Blockchain', members: 198, color: 'from-yellow-400 to-yellow-600' },
-  { name: 'Mental Health', members: 145, color: 'from-teal-400 to-teal-600' }
-];
-
-const connections = [
-  { id: 1, name: 'Sam Ruffalo' },
-  { id: 2, name: 'Michael Downey Jr.' },
-  { id: 3, name: 'JJ Lin' },
-  { id: 4, name: 'Faye Richards' },
-  { id: 5, name: 'Nigel Peck' },
-  { id: 6, name: 'Chris Evanson' },
-  { id: 7, name: 'Robert Chutney Sr.' },
-  { id: 8, name: 'Rebecca White' },
-  { id: 9, name: 'Scarlett Johanders' },
-  { id: 10, name: 'Chris Hemps' }
-];
+// Removed hardcoded purpose rooms - now loading from Supabase
+// Note: mockThreads above is still used as placeholder for the Threads UI
+// until the threads feature is fully implemented with database backing
 
 function AuthenticatedApp() {
   const { user, signOut } = useAuth();
@@ -102,10 +94,43 @@ function AuthenticatedApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [profileTab, setProfileTab] = useState<ProfileTab>('threads');
   const [feedTab, setFeedTab] = useState<FeedTab>('threads');
-  const [showCreateRoom, setShowCreateRoom] = useState(false);
-  const [selectedConnections, setSelectedConnections] = useState<number[]>([]);
+  // Removed unused state: showCreateRoom, selectedConnections
   const [userProfile, setUserProfile] = useState<any>(null);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const [purposeRooms, setPurposeRooms] = useState<PurposeRoom[]>([]);
+  const [selectedRoom, setSelectedRoom] = useState<PurposeRoom | null>(null);
+  const [loadingRooms, setLoadingRooms] = useState(true);
+  const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
+  const [showDeleteRoomDialog, setShowDeleteRoomDialog] = useState(false);
+  const [roomToDelete, setRoomToDelete] = useState<PurposeRoom | null>(null);
+
+  // Fetch purpose rooms
+  const fetchRooms = async () => {
+    try {
+      setLoadingRooms(true);
+      const { data, error } = await supabase
+        .from('purpose_rooms')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching rooms:', error);
+        toast.error('Failed to load purpose rooms');
+        return;
+      }
+
+      setPurposeRooms(data || []);
+
+      // Sync with room store for caching inference rules
+      if (data) {
+        roomStore.setRooms(data.map(toRoomData));
+      }
+    } catch (error) {
+      console.error('Error:', error);
+    } finally {
+      setLoadingRooms(false);
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -115,18 +140,17 @@ function AuthenticatedApp() {
           .from('profiles')
           .select('*')
           .eq('id', user.id)
-          .single();
+          .maybeSingle();
         setUserProfile(data);
       };
       fetchProfile();
+
+      // Fetch purpose rooms
+      fetchRooms();
     }
   }, [user]);
 
-  const toggleConnection = (id: number) => {
-    setSelectedConnections(prev =>
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-    );
-  };
+  // toggleConnection function removed - no longer used
 
   const getUserInitials = (name: string) => {
     return name
@@ -151,6 +175,58 @@ function AuthenticatedApp() {
     }
   };
 
+  const handleRoomSelect = (room: PurposeRoom) => {
+    setSelectedRoom(room);
+    setViewMode('purpose');
+  };
+
+  const handleRoomCreated = () => {
+    fetchRooms();
+    toast.success('Room created! Select it from the sidebar to start chatting.');
+  };
+
+  // Handle room deletion
+  const handleDeleteRoomClick = (e: React.MouseEvent, room: PurposeRoom) => {
+    e.stopPropagation(); // Prevent room selection
+    setRoomToDelete(room);
+    setShowDeleteRoomDialog(true);
+  };
+
+  const handleDeleteRoom = async () => {
+    if (!roomToDelete) return;
+
+    try {
+      const { error } = await supabase
+        .from('purpose_rooms')
+        .delete()
+        .eq('id', roomToDelete.id);
+
+      if (error) {
+        console.error('Error deleting room:', error);
+        toast.error('Failed to delete room');
+        return;
+      }
+
+      // Remove from room store (clears cached inference rules)
+      roomStore.removeRoom(roomToDelete.id);
+
+      // If deleted room was selected, clear selection
+      if (selectedRoom?.id === roomToDelete.id) {
+        setSelectedRoom(null);
+      }
+
+      // Refresh room list
+      fetchRooms();
+      toast.success('Room deleted successfully!');
+    } catch (error: any) {
+      console.error('Error:', error);
+      toast.error(error.message || 'Failed to delete room');
+    } finally {
+      setShowDeleteRoomDialog(false);
+      setRoomToDelete(null);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#0E0E10] via-[#151518] to-[#1A1A1D] text-gray-100">
       {/* Top Navigation */}
@@ -158,10 +234,7 @@ function AuthenticatedApp() {
         <div className="flex items-center justify-between px-6 py-4">
           <h1 className="text-cyan-400 tracking-wide">Network</h1>
           <div className="flex items-center gap-4">
-            <button className="relative p-2 rounded-lg hover:bg-white/5 transition-all">
-              <Bell className="w-5 h-5 text-gray-400" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-cyan-400 rounded-full shadow-lg shadow-cyan-400/50"></span>
-            </button>
+            <NotificationsDropdown />
             <button
               onClick={() => setShowLogoutDialog(true)}
               className="p-2 rounded-lg hover:bg-white/5 transition-all text-gray-400 hover:text-red-400"
@@ -178,27 +251,63 @@ function AuthenticatedApp() {
         <aside className="w-64 border-r border-white/5 min-h-screen p-6 space-y-6 bg-black/10 backdrop-blur-sm">
           {/* Purpose Rooms Section */}
           <div>
-            <div className="flex items-center gap-2 mb-4">
-              <TrendingUp className="w-4 h-4 text-cyan-400" />
-              <span className="text-cyan-400 text-sm uppercase tracking-wider">Purpose Rooms</span>
+            <div className="flex items-center mb-4">
+              <div className="flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-cyan-400" />
+                <span className="text-cyan-400 text-sm uppercase tracking-wider">Purpose Rooms</span>
+              </div>
             </div>
+
             <div className="space-y-2">
-              {purposeRooms.map((room, idx) => (
-                <button
-                  key={idx}
-                  className="w-full text-left p-3 rounded-lg hover:bg-white/5 transition-all backdrop-blur-sm border border-transparent hover:border-cyan-400/30 shadow-sm group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${room.color} flex items-center justify-center shadow-lg transition-transform group-hover:scale-105`}>
-                      <Users className="w-5 h-5 text-white" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="text-gray-100 font-medium">{room.name}</div>
-                      <div className="text-gray-500 text-sm">{room.members} members</div>
+              {loadingRooms ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
+                </div>
+              ) : purposeRooms.length === 0 ? (
+                <div className="text-center py-4">
+                  <p className="text-gray-500 text-sm mb-3">No purpose rooms yet</p>
+                </div>
+              ) : (
+                purposeRooms.map((room) => (
+                  <div
+                    key={room.id}
+                    className={`relative w-full text-left p-3 rounded-lg transition-all backdrop-blur-sm border shadow-sm group cursor-pointer ${selectedRoom?.id === room.id
+                      ? 'bg-cyan-400/10 border-cyan-400/50'
+                      : 'border-transparent hover:border-cyan-400/30 hover:bg-white/5'
+                      }`}
+                    onClick={() => handleRoomSelect(room)}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${room.color} flex items-center justify-center shadow-lg transition-transform group-hover:scale-105`}>
+                        <Users className="w-5 h-5 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-gray-100 font-medium truncate">{room.name}</div>
+                        <div className="text-gray-500 text-xs truncate">{room.description}</div>
+                      </div>
+                      {/* Delete button - visible on hover for room owner */}
+                      {room.created_by === user?.id && (
+                        <button
+                          onClick={(e) => handleDeleteRoomClick(e, room)}
+                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-red-500/20 text-gray-400 hover:text-red-400 transition-all"
+                          title="Delete room"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   </div>
-                </button>
-              ))}
+                ))
+              )}
+
+              {/* Create Room Button */}
+              <button
+                onClick={() => setShowCreateRoomDialog(true)}
+                className="w-full p-3 rounded-full bg-white/10 hover:bg-white/20 transition-all border border-white/20 hover:border-white/30 flex items-center justify-center gap-2 text-gray-300 hover:text-white"
+              >
+                <Plus className="w-4 h-4" />
+                <span className="text-sm font-medium">Create</span>
+              </button>
             </div>
           </div>
         </aside>
@@ -208,69 +317,58 @@ function AuthenticatedApp() {
           {viewMode === 'profile' && (
             <div className="max-w-4xl mx-auto p-4 md:p-8">
               {/* Profile Header */}
-              <div className="bg-white/5 backdrop-blur-xl rounded-xl p-8 mb-8 border border-white/10 shadow-2xl shadow-black/40">
-                <div className="flex items-start gap-6">
-                  <div className="w-24 h-24 rounded-xl bg-gradient-to-br from-cyan-400 to-cyan-600 flex items-center justify-center text-gray-900 text-3xl flex-shrink-0 shadow-xl shadow-cyan-400/40">
-                    {displayInitials}
-                  </div>
-                  <div className="flex-1">
-                    <h2 className="text-2xl mb-2">{displayName}</h2>
-                    <p className="text-gray-400 mb-4">{userProfile?.role || 'Product Designer & Creative Technologist'}</p>
-                    <div className="flex items-center gap-6 mb-6">
-                      <div className="flex items-center gap-2 text-gray-400">
-                        <MapPin className="w-4 h-4" />
-                        <span className="text-sm">{userProfile?.location || 'San Francisco'}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Users className="w-4 h-4 text-cyan-400" />
-                        <span className="text-cyan-400 text-sm">500+ connections</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Button className="bg-cyan-400 hover:bg-cyan-500 text-gray-900 px-6 rounded-lg shadow-lg shadow-cyan-400/30 transition-all hover:shadow-cyan-400/50">
-                        Connect
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="border-white/10 text-gray-300 hover:bg-white/5 px-6 rounded-lg backdrop-blur-sm"
-                        onClick={() => setShowCreateRoom(true)}
-                      >
-                        Create Room
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <ProfileHeader
+                user={user}
+                userProfile={userProfile}
+                displayName={displayName}
+                displayInitials={displayInitials}
+                searchQuery={searchQuery}
+                onProfileUpdate={() => {
+                  // Refresh user profile
+                  const fetchProfile = async () => {
+                    const { data } = await supabase
+                      .from('profiles')
+                      .select('*')
+                      .eq('id', user!.id)
+                      .maybeSingle();
+                    setUserProfile(data);
+                  };
+                  fetchProfile();
+                }}
+                onCreateRoom={() => setShowCreateRoomDialog(true)}
+              />
 
-              {/* Tabs */}
-              <div className="flex gap-2 mb-6 bg-white/5 backdrop-blur-sm rounded-full p-1.5 border border-white/10 w-fit">
-                <button
-                  className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${profileTab === 'threads'
-                    ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                    : 'text-gray-400 hover:text-gray-200'
-                    }`}
-                  onClick={() => setProfileTab('threads')}
-                >
-                  Threads
-                </button>
-                <button
-                  className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${profileTab === 'wall'
-                    ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                    : 'text-gray-400 hover:text-gray-200'
-                    }`}
-                  onClick={() => setProfileTab('wall')}
-                >
-                  Wall
-                </button>
-                <button
-                  className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${profileTab === 'connections'
-                    ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                    : 'text-gray-400 hover:text-gray-200'
-                    }`}
-                  onClick={() => setProfileTab('connections')}
-                >
-                  Connections
-                </button>
+              {/* Navigation Tabs - Matching Design */}
+              <div className="mt-8 mb-8">
+                <div className="flex gap-2 bg-zinc-900/80 backdrop-blur-sm rounded-full p-1.5 w-fit border border-zinc-800/50 shadow-xl">
+                  <button
+                    className={`px-9 py-3 rounded-full transition-all ${profileTab === 'threads'
+                      ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-black font-medium shadow-lg shadow-cyan-400/30'
+                      : 'text-gray-400 hover:text-white hover:bg-zinc-800/50'
+                      }`}
+                    onClick={() => setProfileTab('threads')}
+                  >
+                    Threads
+                  </button>
+                  <button
+                    className={`px-9 py-3 rounded-full transition-all ${profileTab === 'wall'
+                      ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-black font-medium shadow-lg shadow-cyan-400/30'
+                      : 'text-gray-400 hover:text-white hover:bg-zinc-800/50'
+                      }`}
+                    onClick={() => setProfileTab('wall')}
+                  >
+                    Wall
+                  </button>
+                  <button
+                    className={`px-9 py-3 rounded-full transition-all ${profileTab === 'connections'
+                      ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-black font-medium shadow-lg shadow-cyan-400/30'
+                      : 'text-gray-400 hover:text-white hover:bg-zinc-800/50'
+                      }`}
+                    onClick={() => setProfileTab('connections')}
+                  >
+                    Connections
+                  </button>
+                </div>
               </div>
 
               {/* Threads */}
@@ -312,165 +410,42 @@ function AuthenticatedApp() {
                   </div>
                 ))}
                 {profileTab === 'wall' && (
-                  <>
-                    {/* Create Post Section */}
-                    <div className="bg-gradient-to-br from-gray-800/30 to-gray-900/30 backdrop-blur rounded-xl p-6 border border-gray-800/50 mb-4">
-                      <div className="flex items-start gap-4 mb-4">
-                        <div className="w-12 h-12 rounded-xl bg-cyan-400 flex items-center justify-center text-gray-900 flex-shrink-0">
-                          {displayInitials}
-                        </div>
-                        <div className="flex-1">
-                          <textarea
-                            placeholder="Share something with your connections..."
-                            className="w-full bg-gray-800/60 border border-gray-700/50 text-gray-100 placeholder:text-gray-500 rounded-lg p-4 resize-none focus:border-cyan-400/50 focus:ring-1 focus:ring-cyan-400/30 min-h-[100px]"
-                          />
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <button className="flex items-center gap-2 px-4 py-2 text-gray-400 hover:text-cyan-400 hover:bg-gray-800/50 rounded-lg transition-colors">
-                            <Image className="w-5 h-5" />
-                            <span className="text-sm">Image</span>
-                          </button>
-                          <button className="flex items-center gap-2 px-4 py-2 text-gray-400 hover:text-cyan-400 hover:bg-gray-800/50 rounded-lg transition-colors">
-                            <BarChart3 className="w-5 h-5" />
-                            <span className="text-sm">Poll</span>
-                          </button>
-                          <button className="flex items-center gap-2 px-4 py-2 text-gray-400 hover:text-cyan-400 hover:bg-gray-800/50 rounded-lg transition-colors">
-                            <FileText className="w-5 h-5" />
-                            <span className="text-sm">Text</span>
-                          </button>
-                        </div>
-                        <Button className="bg-cyan-400 hover:bg-cyan-500 text-gray-900 px-6 rounded-full">
-                          Post
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Wall Posts */}
-                    <div className="bg-gradient-to-br from-gray-800/30 to-gray-900/30 backdrop-blur rounded-xl p-6 border border-gray-800/50 hover:border-gray-700/50 transition-colors">
-                      <div className="flex items-start gap-4 mb-4">
-                        <div className="w-12 h-12 rounded-xl bg-cyan-400 flex items-center justify-center text-gray-900 flex-shrink-0">
-                          {displayInitials}
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between mb-2">
-                            <div>
-                              <h4 className="text-gray-100">{displayName}</h4>
-                              <p className="text-gray-500 text-sm">6h ago • Visible to connections</p>
-                            </div>
-                          </div>
-                          <h3 className="text-lg mb-2">Just finished redesigning our design system!</h3>
-                          <p className="text-gray-400 mb-4">
-                            Super excited to share this with the team. After 3 months of hard work, we finally have a cohesive system that scales across all our products. 🎉
-                          </p>
-                          <div className="flex items-center gap-4 text-sm text-gray-500">
-                            <span className="flex items-center gap-1">
-                              <MessageCircle className="w-4 h-4" />
-                              12
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Share2 className="w-4 h-4" />
-                              5
-                            </span>
-                            <button className="ml-auto text-gray-500 hover:text-cyan-400 transition-colors">
-                              <Bookmark className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </>
+                  <Feed userId={user!.id} userInitials={displayInitials} />
                 )}
                 {profileTab === 'connections' && (
-                  <div className="space-y-4">
-                    <div className="bg-gradient-to-br from-gray-800/30 to-gray-900/30 backdrop-blur rounded-xl p-6 border border-gray-800/50 hover:border-gray-700/50 transition-colors">
-                      <div className="flex items-start gap-4 mb-4">
-                        <div className="w-12 h-12 rounded-xl bg-cyan-400 flex items-center justify-center text-gray-900 flex-shrink-0">
-                          SC
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between mb-2">
-                            <div>
-                              <h4 className="text-gray-100">Sarah Chen</h4>
-                              <p className="text-gray-500 text-sm">2d ago</p>
-                            </div>
-                            <span className="flex items-center gap-1 text-xs bg-orange-500/20 text-orange-400 px-3 py-1 rounded-full">
-                              🔥 Trending
-                            </span>
-                          </div>
-                          <h3 className="text-lg mb-2">Breaking into Tech: A Researcher's Journey</h3>
-                          <p className="text-gray-400 mb-4">
-                            Transitioning from academia to tech was challenging but rewarding. Here are the key lessons I learned along the way...
-                          </p>
-                          <div className="flex items-center gap-4 text-sm text-gray-500">
-                            <span className="flex items-center gap-1">
-                              <MessageCircle className="w-4 h-4" />
-                              45
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Share2 className="w-4 h-4" />
-                              18
-                            </span>
-                            <button className="ml-auto text-gray-500 hover:text-cyan-400 transition-colors">
-                              <Bookmark className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="bg-gradient-to-br from-gray-800/30 to-gray-900/30 backdrop-blur rounded-xl p-6 border border-gray-800/50 hover:border-gray-700/50 transition-colors">
-                      <div className="flex items-start gap-4 mb-4">
-                        <div className="w-12 h-12 rounded-xl bg-cyan-400 flex items-center justify-center text-gray-900 flex-shrink-0">
-                          MW
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex items-center justify-between mb-2">
-                            <div>
-                              <h4 className="text-gray-100">Marcus Williams</h4>
-                              <p className="text-gray-500 text-sm">3d ago</p>
-                            </div>
-                            <span className="flex items-center gap-1 text-xs bg-orange-500/20 text-orange-400 px-3 py-1 rounded-full">
-                              🔥 Trending
-                            </span>
-                          </div>
-                          <h3 className="text-lg mb-2">The State of Remote Collaboration Tools</h3>
-                          <p className="text-gray-400 mb-4">
-                            We've tested dozens of tools. Here's what actually works for distributed teams in 2025...
-                          </p>
-                          <div className="flex items-center gap-4 text-sm text-gray-500">
-                            <span className="flex items-center gap-1">
-                              <MessageCircle className="w-4 h-4" />
-                              89
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <Share2 className="w-4 h-4" />
-                              34
-                            </span>
-                            <button className="ml-auto text-gray-500 hover:text-cyan-400 transition-colors">
-                              <Bookmark className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <ConnectionsFeed userId={user!.id} userInitials={displayInitials} />
                 )}
               </div>
             </div>
           )}
 
           {viewMode === 'purpose' && (
-            <div className="max-w-4xl mx-auto p-8">
-              <div className="min-h-[60vh] flex items-start pt-20">
-                <div className="bg-gradient-to-br from-gray-800/30 to-gray-900/30 backdrop-blur rounded-2xl p-6 border border-gray-800/50 max-w-2xl">
-                  <p className="text-gray-300 leading-relaxed">
-                    Hey there! 👋 What's on your mind today? I'm here to help you explore ideas,
-                    and I find that getting perspectives from your peers often leads to the best
-                    insights.
-                  </p>
+            <div className="h-full">
+              {selectedRoom ? (
+                <ChatInterface
+                  roomId={selectedRoom.id}
+                  roomName={selectedRoom.name}
+                  roomDescription={selectedRoom.description}
+                  inferenceRules={selectedRoom.inference_rules}
+                  roomColor={selectedRoom.color}
+                />
+              ) : (
+                <div className="max-w-4xl mx-auto p-8">
+                  <div className="min-h-[60vh] flex items-center justify-center">
+                    <div className="text-center">
+                      <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center shadow-xl">
+                        <TrendingUp className="w-10 h-10 text-white" />
+                      </div>
+                      <h3 className="text-2xl font-bold text-gray-100 mb-3">
+                        Welcome to Purpose Mode
+                      </h3>
+                      <p className="text-gray-400 max-w-md mx-auto">
+                        Select a purpose room from the sidebar to start chatting with AI tailored to that room's objectives.
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 
@@ -607,59 +582,12 @@ function AuthenticatedApp() {
       {/* Spacer for bottom nav */}
       <div className="h-16"></div>
 
-      {/* Create Room Dialog */}
-      <Dialog open={showCreateRoom} onOpenChange={setShowCreateRoom}>
-        <DialogContent className="max-w-2xl bg-[#0d1219] border-gray-800 text-gray-100">
-          <DialogHeader>
-            <DialogTitle className="text-gray-100">Create Room - Select Connections</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 mt-4">
-            <div className="bg-gray-800/30 rounded-lg p-4 border border-gray-700/50">
-              <div className="grid grid-cols-[auto_1fr] gap-4">
-                <div className="text-gray-500 text-sm">#</div>
-                <div className="text-gray-500 text-sm">Name</div>
-              </div>
-            </div>
-            <div className="space-y-1 max-h-[400px] overflow-y-auto">
-              {connections.map((conn) => (
-                <div
-                  key={conn.id}
-                  className="grid grid-cols-[auto_auto_1fr] gap-4 items-center p-3 hover:bg-gray-800/30 rounded-lg transition-colors border-b border-gray-800/30"
-                >
-                  <Checkbox
-                    id={`conn-${conn.id}`}
-                    checked={selectedConnections.includes(conn.id)}
-                    onCheckedChange={() => toggleConnection(conn.id)}
-                    className="border-gray-700"
-                  />
-                  <span className="text-gray-400 text-sm w-6">{conn.id}</span>
-                  <label
-                    htmlFor={`conn-${conn.id}`}
-                    className="text-gray-100 cursor-pointer"
-                  >
-                    {conn.name}
-                  </label>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="mt-6 flex justify-end gap-3">
-            <Button
-              variant="outline"
-              className="border-gray-700 text-gray-300 hover:bg-gray-800 px-6 rounded-full"
-              onClick={() => setShowCreateRoom(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="bg-cyan-400 hover:bg-cyan-500 text-gray-900 px-6 rounded-full"
-              onClick={() => setShowCreateRoom(false)}
-            >
-              Create Room
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Create Purpose Room Dialog */}
+      <CreateRoomDialog
+        open={showCreateRoomDialog}
+        onOpenChange={setShowCreateRoomDialog}
+        onRoomCreated={handleRoomCreated}
+      />
 
       {/* Logout Confirmation Dialog */}
       <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
@@ -679,6 +607,29 @@ function AuthenticatedApp() {
               className="bg-red-500 hover:bg-red-600 text-white"
             >
               Sign Out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Room Confirmation Dialog */}
+      <AlertDialog open={showDeleteRoomDialog} onOpenChange={setShowDeleteRoomDialog}>
+        <AlertDialogContent className="bg-[#0d1219] border-gray-800 text-gray-100">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-gray-100">Delete Purpose Room</AlertDialogTitle>
+            <AlertDialogDescription className="text-gray-400">
+              Are you sure you want to delete "{roomToDelete?.name}"? This will permanently remove the room and its inference rules. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="border-gray-700 text-gray-300 hover:bg-gray-800">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteRoom}
+              className="bg-red-500 hover:bg-red-600 text-white"
+            >
+              Delete Room
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
