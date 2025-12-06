@@ -25,6 +25,3 @@ See **[PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)** for complete docu
 - **Database/Auth:** Supabase  
 - **AI:** Google Gemini API
 
-## Original Design
-
-[Figma Design](https://www.figma.com/design/arzklmnvPurdSiTUN4OyI0/purpose)
