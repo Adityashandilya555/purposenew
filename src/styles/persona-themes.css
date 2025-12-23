@@ -1,0 +1,270 @@
+/**
+ * Persona Themes CSS
+ * 
+ * CSS custom properties and utility classes for persona visual identity.
+ * These variables are dynamically applied based on the active persona.
+ */
+
+/* Default/Gatekeeper Theme */
+:root {
+    --persona-primary: #2d3748;
+    --persona-secondary: #4a5568;
+    --persona-accent: #667eea;
+    --persona-background: #1a202c;
+    --persona-surface: #2d3748;
+    --persona-text: #f7fafc;
+    --persona-text-muted: #a0aec0;
+    --persona-gradient: linear-gradient(135deg, #2d3748 0%, #4a5568 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #2d3748 0%, #4a5568 100%);
+}
+
+/* Priya Theme */
+[data-persona="priya"] {
+    --persona-primary: #1e3a5f;
+    --persona-secondary: #2d5a87;
+    --persona-accent: #64b5f6;
+    --persona-background: #0f1c2e;
+    --persona-surface: #1a2d42;
+    --persona-text: #e3f2fd;
+    --persona-text-muted: #90caf9;
+    --persona-gradient: linear-gradient(135deg, #1e3a5f 0%, #2d5a87 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #1a2d42 0%, #2d5a87 100%);
+}
+
+/* Marcus Theme */
+[data-persona="marcus"] {
+    --persona-primary: #2e5339;
+    --persona-secondary: #4a7856;
+    --persona-accent: #81c784;
+    --persona-background: #1a2e1e;
+    --persona-surface: #243728;
+    --persona-text: #e8f5e9;
+    --persona-text-muted: #a5d6a7;
+    --persona-gradient: linear-gradient(135deg, #2e5339 0%, #4a7856 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #243728 0%, #4a7856 100%);
+}
+
+/* Aisha Theme */
+[data-persona="aisha"] {
+    --persona-primary: #5c2e4a;
+    --persona-secondary: #8e4c72;
+    --persona-accent: #f48fb1;
+    --persona-background: #2e1627;
+    --persona-surface: #3d2133;
+    --persona-text: #fce4ec;
+    --persona-text-muted: #f8bbd9;
+    --persona-gradient: linear-gradient(135deg, #5c2e4a 0%, #8e4c72 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #3d2133 0%, #8e4c72 100%);
+}
+
+/* Javi Theme */
+[data-persona="javi"] {
+    --persona-primary: #4a5f2e;
+    --persona-secondary: #6b8843;
+    --persona-accent: #aed581;
+    --persona-background: #262e1a;
+    --persona-surface: #3a4728;
+    --persona-text: #f1f8e9;
+    --persona-text-muted: #c5e1a5;
+    --persona-gradient: linear-gradient(135deg, #4a5f2e 0%, #6b8843 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #3a4728 0%, #6b8843 100%);
+}
+
+/* Nadia Theme */
+[data-persona="nadia"] {
+    --persona-primary: #5c4f2e;
+    --persona-secondary: #8b7942;
+    --persona-accent: #ffd54f;
+    --persona-background: #2e2918;
+    --persona-surface: #433d25;
+    --persona-text: #fff8e1;
+    --persona-text-muted: #ffe082;
+    --persona-gradient: linear-gradient(135deg, #5c4f2e 0%, #8b7942 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #433d25 0%, #8b7942 100%);
+}
+
+/* Sage Theme */
+[data-persona="sage"] {
+    --persona-primary: #2e4a5c;
+    --persona-secondary: #4a7289;
+    --persona-accent: #80deea;
+    --persona-background: #1a2a33;
+    --persona-surface: #243843;
+    --persona-text: #e0f7fa;
+    --persona-text-muted: #b2ebf2;
+    --persona-gradient: linear-gradient(135deg, #2e4a5c 0%, #4a7289 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #243843 0%, #4a7289 100%);
+}
+
+/* Zain Theme */
+[data-persona="zain"] {
+    --persona-primary: #5c3a2e;
+    --persona-secondary: #8b5a42;
+    --persona-accent: #ffb74d;
+    --persona-background: #2e1f18;
+    --persona-surface: #432e24;
+    --persona-text: #fff3e0;
+    --persona-text-muted: #ffcc80;
+    --persona-gradient: linear-gradient(135deg, #5c3a2e 0%, #8b5a42 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #432e24 0%, #8b5a42 100%);
+}
+
+/* Luna Theme */
+[data-persona="luna"] {
+    --persona-primary: #5c2e5c;
+    --persona-secondary: #8b428b;
+    --persona-accent: #ce93d8;
+    --persona-background: #2e182e;
+    --persona-surface: #43243d;
+    --persona-text: #f3e5f5;
+    --persona-text-muted: #e1bee7;
+    --persona-gradient: linear-gradient(135deg, #5c2e5c 0%, #8b428b 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #43243d 0%, #8b428b 100%);
+}
+
+/* Dev Theme */
+[data-persona="dev"] {
+    --persona-primary: #2e315c;
+    --persona-secondary: #424890;
+    --persona-accent: #7986cb;
+    --persona-background: #1a1c2e;
+    --persona-surface: #262943;
+    --persona-text: #e8eaf6;
+    --persona-text-muted: #9fa8da;
+    --persona-gradient: linear-gradient(135deg, #2e315c 0%, #424890 100%);
+    --persona-bubble-gradient: linear-gradient(135deg, #262943 0%, #424890 100%);
+}
+
+/* ==========================================================================
+   Utility Classes
+   ========================================================================== */
+
+/* Persona-aware backgrounds */
+.persona-bg-primary {
+    background-color: var(--persona-primary);
+}
+
+.persona-bg-surface {
+    background-color: var(--persona-surface);
+}
+
+.persona-bg-gradient {
+    background: var(--persona-gradient);
+}
+
+/* Persona-aware text colors */
+.persona-text {
+    color: var(--persona-text);
+}
+
+.persona-text-muted {
+    color: var(--persona-text-muted);
+}
+
+.persona-text-accent {
+    color: var(--persona-accent);
+}
+
+/* Persona-aware borders */
+.persona-border-accent {
+    border-color: var(--persona-accent);
+}
+
+.persona-border-primary {
+    border-color: var(--persona-primary);
+}
+
+/* Persona-aware message bubbles */
+.persona-bubble {
+    background: var(--persona-bubble-gradient);
+    color: var(--persona-text);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.persona-bubble-accent {
+    background: var(--persona-accent);
+    color: var(--persona-primary);
+}
+
+/* Persona header styling */
+.persona-header {
+    background: var(--persona-gradient);
+    border-bottom: 2px solid var(--persona-accent);
+}
+
+/* Persona card styling */
+.persona-card {
+    background: var(--persona-surface);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.2s ease;
+}
+
+.persona-card:hover {
+    border-color: var(--persona-accent);
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.3);
+}
+
+/* Persona input styling */
+.persona-input {
+    background: var(--persona-surface);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--persona-text);
+}
+
+.persona-input:focus {
+    border-color: var(--persona-accent);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(var(--persona-accent), 0.2);
+}
+
+/* Persona button styling */
+.persona-button {
+    background: var(--persona-accent);
+    color: var(--persona-primary);
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.persona-button:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+}
+
+.persona-button-outline {
+    background: transparent;
+    border: 1px solid var(--persona-accent);
+    color: var(--persona-accent);
+}
+
+.persona-button-outline:hover {
+    background: var(--persona-accent);
+    color: var(--persona-primary);
+}
+
+/* Animations */
+@keyframes persona-fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.persona-animate-in {
+    animation: persona-fade-in 0.3s ease forwards;
+}
+
+/* Smooth theme transitions */
+[data-persona] {
+    transition:
+        --persona-primary 0.3s ease,
+        --persona-secondary 0.3s ease,
+        --persona-accent 0.3s ease,
+        --persona-background 0.3s ease,
+        --persona-surface 0.3s ease,
+        --persona-text 0.3s ease;
+}

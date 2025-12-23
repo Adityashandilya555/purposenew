@@ -11,13 +11,12 @@ npm run dev
 
 ## Documentation
 
-See **[PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md)** for complete documentation including:
+See **[MASTER_DOCUMENTATION.md](./MASTER_DOCUMENTATION.md)** for complete documentation including:
 
+- System architecture
+- User flow diagrams
 - Database schema & tables
-- Supabase authentication setup
-- Gemini AI integration & prompts
-- Component architecture
-- Environment configuration
+- Incomplete features / TODOs
 
 ## Tech Stack
 

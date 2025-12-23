@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, MapPin, GraduationCap, Briefcase, Filter, UserPlus, Check, UserMinus, Clock, Users } from 'lucide-react';
+import { X, MapPin, GraduationCap, Briefcase, Filter, UserPlus, Check, UserMinus, Clock, Users, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import {
     sendConnectionRequest,
@@ -11,6 +11,7 @@ import {
     getAllUsersWithDegree,
     ConnectedUser
 } from '../../lib/connectionService';
+import { useDebounce } from '../../hooks/useDebounce';
 
 interface ConnectionSearchDialogProps {
     open: boolean;
@@ -24,7 +25,7 @@ type TabType = 'all' | 'suggestions' | 'connections' | 'requests';
 const LOCATION_FILTERS = ['All Locations', 'San Francisco', 'New York', 'London', 'Remote', 'India'];
 const COLLEGE_FILTERS = ['All Colleges', 'Stanford', 'MIT', 'Harvard', 'IIT', 'Other'];
 
-export function ConnectionSearchDialog({ open, onOpenChange, searchQuery }: ConnectionSearchDialogProps) {
+export function ConnectionSearchDialog({ open, onOpenChange, searchQuery: initialSearchQuery }: ConnectionSearchDialogProps) {
     const [activeTab, setActiveTab] = useState<TabType>('suggestions');
     const [users, setUsers] = useState<ConnectedUser[]>([]);
     const [filteredUsers, setFilteredUsers] = useState<ConnectedUser[]>([]);
@@ -33,6 +34,10 @@ export function ConnectionSearchDialog({ open, onOpenChange, searchQuery }: Conn
     const [locationFilter, setLocationFilter] = useState('All Locations');
     const [collegeFilter, setCollegeFilter] = useState('All Colleges');
     const [showFilters, setShowFilters] = useState(false);
+    // Internal search state - manages its own search independently
+    const [searchQuery, setSearchQuery] = useState(initialSearchQuery || '');
+    // Debounce search query to prevent excessive filtering
+    const debouncedSearchQuery = useDebounce(searchQuery, 300);
 
     // Fetch users based on active tab
     useEffect(() => {
@@ -73,9 +78,9 @@ export function ConnectionSearchDialog({ open, onOpenChange, searchQuery }: Conn
     useEffect(() => {
         let filtered = users;
 
-        // Search by name or title/work
-        if (searchQuery.trim()) {
-            const query = searchQuery.toLowerCase();
+        // Search by name or title/work (using debounced value)
+        if (debouncedSearchQuery.trim()) {
+            const query = debouncedSearchQuery.toLowerCase();
             filtered = filtered.filter(user =>
                 user.full_name?.toLowerCase().includes(query) ||
                 user.title?.toLowerCase().includes(query)
@@ -97,7 +102,7 @@ export function ConnectionSearchDialog({ open, onOpenChange, searchQuery }: Conn
         }
 
         setFilteredUsers(filtered);
-    }, [searchQuery, locationFilter, collegeFilter, users]);
+    }, [debouncedSearchQuery, locationFilter, collegeFilter, users]);
 
     const handleConnect = async (userId: string) => {
         setActionLoading(prev => new Set([...prev, userId]));
@@ -293,7 +298,7 @@ export function ConnectionSearchDialog({ open, onOpenChange, searchQuery }: Conn
                         <div>
                             <h2 className="text-2xl font-bold text-white">Find Connections</h2>
                             <p className="text-gray-400 text-sm mt-1">
-                                Search using the navigation bar below
+                                Discover and connect with people
                             </p>
                         </div>
                         <button
@@ -302,6 +307,28 @@ export function ConnectionSearchDialog({ open, onOpenChange, searchQuery }: Conn
                         >
                             <X className="w-5 h-5" />
                         </button>
+                    </div>
+
+                    {/* Search Input */}
+                    <div className="px-6 py-4 border-b border-zinc-800/30">
+                        <div className="relative">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                            <input
+                                type="text"
+                                placeholder="Search people, topics, threads..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full pl-12 pr-4 py-3 bg-zinc-800/60 border border-zinc-700/50 rounded-xl text-white placeholder:text-gray-500 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/30 transition-all"
+                            />
+                            {searchQuery && (
+                                <button
+                                    onClick={() => setSearchQuery('')}
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white transition-colors"
+                                >
+                                    <X className="w-4 h-4" />
+                                </button>
+                            )}
+                        </div>
                     </div>
 
                     {/* Tabs */}
@@ -317,8 +344,8 @@ export function ConnectionSearchDialog({ open, onOpenChange, searchQuery }: Conn
                                     key={tab.id}
                                     onClick={() => setActiveTab(tab.id as TabType)}
                                     className={`flex-1 px-4 py-2 rounded-full text-sm font-medium transition-all flex items-center justify-center gap-2 ${activeTab === tab.id
-                                            ? 'bg-cyan-400 text-black'
-                                            : 'text-gray-400 hover:text-white'
+                                        ? 'bg-cyan-400 text-black'
+                                        : 'text-gray-400 hover:text-white'
                                         }`}
                                 >
                                     <tab.icon className="w-4 h-4" />

@@ -1,14 +1,17 @@
-import { useState, useEffect } from 'react';
-import { Users, MessageCircle, Share2, Bookmark, TrendingUp, Search, Home, LogOut, Loader2, Plus, Trash2 } from 'lucide-react';
+import { useState, useEffect, lazy, Suspense } from 'react';
+import { Users, MessageCircle, Share2, Bookmark, TrendingUp, Search, Home, LogOut, Loader2, ShoppingBag, Star, Plus } from 'lucide-react';
 import { Input } from './components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { SessionTagsProvider } from './contexts/SessionTagsContext';
 import SignIn from './components/auth/SignIn';
 import SignUp from './components/auth/SignUp';
 import { supabase } from './lib/supabase';
 import { toast } from 'sonner';
-import { CreateRoomDialog } from './components/rooms/CreateRoomDialog';
-import { ChatInterface } from './components/rooms/ChatInterface';
+// CreateRoomDialog removed - no longer creating rooms
+import { UnifiedChatInterface } from './components/rooms/UnifiedChatInterface';
+import { UnifiedPersonaSidebar } from './components/sidebar/UnifiedPersonaSidebar';
+// ChatInterface removed - now using UnifiedChatInterface
 import { roomStore, toRoomData } from './lib/roomStore';
 import { Feed } from './components/wall/Feed';
 import { ConnectionsFeed } from './components/wall/ConnectionsFeed';
@@ -16,7 +19,18 @@ import { ProfilePictureUpload } from './components/wall/ProfilePictureUpload';
 import { ProfileHeader } from './components/profile';
 import { NotificationsDropdown } from './components/notifications';
 
-type ViewMode = 'profile' | 'purpose' | 'feed';
+// Lazy-loaded heavy routes for code splitting
+const ProfileVisitorView = lazy(() => import('./components/profile/ProfileVisitorView').then(m => ({ default: m.ProfileVisitorView })));
+const MarketplacePage = lazy(() => import('./components/marketplace/MarketplacePage').then(m => ({ default: m.MarketplacePage })));
+import { logoutCleanup } from './lib/purposeRoomService';
+import { DEFAULT_ROOM_ID } from './lib/constants';
+import { StringsFeed, MentionsFeed } from './components/feed';
+import { ThreadRoomsList, ThreadSidebarData } from './components/threads';
+const ThreadViewPage = lazy(() => import('./components/threads/ThreadViewPage').then(m => ({ default: m.ThreadViewPage })));
+import { PERSONA_METADATA } from './lib/personaConfigs';
+// ensurePersonaRooms removed - no longer creating persona rooms
+
+type ViewMode = 'profile' | 'purpose' | 'feed' | 'marketplace' | 'profileVisitor';
 type ProfileTab = 'threads' | 'wall' | 'connections';
 type FeedTab = 'threads' | 'strings';
 
@@ -41,6 +55,10 @@ interface PurposeRoom {
   color: string;
   created_by: string;
   created_at: string;
+  is_default?: boolean;
+  is_saved?: boolean;
+  is_public?: boolean;
+  persona_id?: string;
 }
 
 const mockThreads: Thread[] = [
@@ -94,60 +112,42 @@ function AuthenticatedApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [profileTab, setProfileTab] = useState<ProfileTab>('threads');
   const [feedTab, setFeedTab] = useState<FeedTab>('threads');
+  const [selectedThread, setSelectedThread] = useState<string | null>(null);
   // Removed unused state: showCreateRoom, selectedConnections
   const [userProfile, setUserProfile] = useState<any>(null);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
-  const [purposeRooms, setPurposeRooms] = useState<PurposeRoom[]>([]);
-  const [selectedRoom, setSelectedRoom] = useState<PurposeRoom | null>(null);
-  const [loadingRooms, setLoadingRooms] = useState(true);
-  const [showCreateRoomDialog, setShowCreateRoomDialog] = useState(false);
-  const [showDeleteRoomDialog, setShowDeleteRoomDialog] = useState(false);
-  const [roomToDelete, setRoomToDelete] = useState<PurposeRoom | null>(null);
+  // Profile visitor view state
+  const [viewingProfileUserId, setViewingProfileUserId] = useState<string | null>(null);
+  // Unified chat state - replaces old room-based state
+  const [activePersonaId, setActivePersonaId] = useState('kai');
+  const [unlockedPersonas, setUnlockedPersonas] = useState<string[]>(['kai']);
+  const [loadingPersonas, setLoadingPersonas] = useState(true);
+  // Thread sidebar data for left sidebar when viewing a thread
+  const [threadSidebarData, setThreadSidebarData] = useState<ThreadSidebarData | null>(null);
 
-  // Fetch purpose rooms
-  const fetchRooms = async () => {
-    try {
-      setLoadingRooms(true);
-      const { data, error } = await supabase
-        .from('purpose_rooms')
-        .select('*')
-        .order('created_at', { ascending: false });
-
-      if (error) {
-        console.error('Error fetching rooms:', error);
-        toast.error('Failed to load purpose rooms');
-        return;
-      }
-
-      setPurposeRooms(data || []);
-
-      // Sync with room store for caching inference rules
-      if (data) {
-        roomStore.setRooms(data.map(toRoomData));
-      }
-    } catch (error) {
-      console.error('Error:', error);
-    } finally {
-      setLoadingRooms(false);
-    }
-  };
+  // Fetch user profile on mount (personas are now managed per-session in useUnifiedChat)
+  // No longer fetching from user_unlocked_personas table
 
   useEffect(() => {
-    if (user) {
-      // Fetch user profile
-      const fetchProfile = async () => {
-        const { data } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .maybeSingle();
-        setUserProfile(data);
-      };
-      fetchProfile();
+    if (!user) return;
 
-      // Fetch purpose rooms
-      fetchRooms();
-    }
+    let cancelled = false;
+
+    // Fetch user profile
+    const fetchProfile = async () => {
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .maybeSingle();
+      if (!cancelled) setUserProfile(data);
+    };
+    fetchProfile();
+
+    // Mark loading complete (personas are managed per-session now)
+    setLoadingPersonas(false);
+
+    return () => { cancelled = true; };
   }, [user]);
 
   // toggleConnection function removed - no longer used
@@ -166,6 +166,10 @@ function AuthenticatedApp() {
 
   const handleSignOut = async () => {
     try {
+      // Cleanup unsaved rooms and default room messages before logout
+      if (user?.id) {
+        await logoutCleanup(user.id);
+      }
       await signOut();
       toast.success('Successfully signed out');
     } catch (error: any) {
@@ -175,145 +179,200 @@ function AuthenticatedApp() {
     }
   };
 
-  const handleRoomSelect = (room: PurposeRoom) => {
-    setSelectedRoom(room);
-    setViewMode('purpose');
-  };
-
-  const handleRoomCreated = () => {
-    fetchRooms();
-    toast.success('Room created! Select it from the sidebar to start chatting.');
-  };
-
-  // Handle room deletion
-  const handleDeleteRoomClick = (e: React.MouseEvent, room: PurposeRoom) => {
-    e.stopPropagation(); // Prevent room selection
-    setRoomToDelete(room);
-    setShowDeleteRoomDialog(true);
-  };
-
-  const handleDeleteRoom = async () => {
-    if (!roomToDelete) return;
-
-    try {
-      const { error } = await supabase
-        .from('purpose_rooms')
-        .delete()
-        .eq('id', roomToDelete.id);
-
-      if (error) {
-        console.error('Error deleting room:', error);
-        toast.error('Failed to delete room');
-        return;
-      }
-
-      // Remove from room store (clears cached inference rules)
-      roomStore.removeRoom(roomToDelete.id);
-
-      // If deleted room was selected, clear selection
-      if (selectedRoom?.id === roomToDelete.id) {
-        setSelectedRoom(null);
-      }
-
-      // Refresh room list
-      fetchRooms();
-      toast.success('Room deleted successfully!');
-    } catch (error: any) {
-      console.error('Error:', error);
-      toast.error(error.message || 'Failed to delete room');
-    } finally {
-      setShowDeleteRoomDialog(false);
-      setRoomToDelete(null);
+  // Handle persona switch from sidebar
+  const handleSwitchPersona = (personaId: string) => {
+    if (unlockedPersonas.includes(personaId)) {
+      setActivePersonaId(personaId);
     }
   };
 
+  // Handle persona unlock (just updates local state - persistence now handled by useUnifiedChat)
+  const handleUnlockPersona = async (personaId: string) => {
+    if (unlockedPersonas.includes(personaId)) return;
+    setUnlockedPersonas(prev => [...prev, personaId]);
+  };
+
+  // Simple handler for entering purpose mode
+  const handlePurposeModeClick = () => {
+    setViewMode('purpose');
+  };
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0E0E10] via-[#151518] to-[#1A1A1D] text-gray-100">
-      {/* Top Navigation */}
-      <header className="border-b border-white/5 bg-black/20 backdrop-blur-xl sticky top-0 z-10 shadow-lg shadow-black/20">
-        <div className="flex items-center justify-between px-6 py-4">
-          <h1 className="text-cyan-400 tracking-wide">Network</h1>
-          <div className="flex items-center gap-4">
-            <NotificationsDropdown />
-            <button
-              onClick={() => setShowLogoutDialog(true)}
-              className="p-2 rounded-lg hover:bg-white/5 transition-all text-gray-400 hover:text-red-400"
-              title="Sign Out"
-            >
-              <LogOut className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <div className="flex">
+    <div className="h-[100dvh] w-full overflow-hidden bg-gradient-to-br from-[#0E0E10] via-[#151518] to-[#1A1A1D] text-gray-100" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+      <div className="flex h-full">
         {/* Left Sidebar */}
-        <aside className="w-64 border-r border-white/5 min-h-screen p-6 space-y-6 bg-black/10 backdrop-blur-sm">
-          {/* Purpose Rooms Section */}
-          <div>
-            <div className="flex items-center mb-4">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-cyan-400" />
-                <span className="text-cyan-400 text-sm uppercase tracking-wider">Purpose Rooms</span>
+        <aside className="w-80 border-r border-white/5 h-full pb-20 bg-black/10 backdrop-blur-sm flex flex-col z-50 relative">
+          {/* Branding Section - Logo, Notifications, Logout */}
+          <div className="p-4 border-b border-white/5 flex items-center justify-between flex-shrink-0 overflow-visible">
+            <div className="flex items-center gap-3">
+              <div className="relative">
+                <div className="absolute inset-0 bg-cyan-400/20 rounded-full blur-xl scale-150" />
+                <img
+                  src="/purpose_circle_logo.png"
+                  alt="Purpose"
+                  className="w-16 h-16 object-contain drop-shadow-[0_0_15px_rgba(34,211,238,0.4)] relative z-10"
+                />
               </div>
+              <span className="text-2xl font-semibold text-white tracking-wide">Purpose</span>
             </div>
-
-            <div className="space-y-2">
-              {loadingRooms ? (
-                <div className="flex items-center justify-center py-8">
-                  <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
-                </div>
-              ) : purposeRooms.length === 0 ? (
-                <div className="text-center py-4">
-                  <p className="text-gray-500 text-sm mb-3">No purpose rooms yet</p>
-                </div>
-              ) : (
-                purposeRooms.map((room) => (
-                  <div
-                    key={room.id}
-                    className={`relative w-full text-left p-3 rounded-lg transition-all backdrop-blur-sm border shadow-sm group cursor-pointer ${selectedRoom?.id === room.id
-                      ? 'bg-cyan-400/10 border-cyan-400/50'
-                      : 'border-transparent hover:border-cyan-400/30 hover:bg-white/5'
-                      }`}
-                    onClick={() => handleRoomSelect(room)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-lg bg-gradient-to-br ${room.color} flex items-center justify-center shadow-lg transition-transform group-hover:scale-105`}>
-                        <Users className="w-5 h-5 text-white" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-gray-100 font-medium truncate">{room.name}</div>
-                        <div className="text-gray-500 text-xs truncate">{room.description}</div>
-                      </div>
-                      {/* Delete button - visible on hover for room owner */}
-                      {room.created_by === user?.id && (
-                        <button
-                          onClick={(e) => handleDeleteRoomClick(e, room)}
-                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-red-500/20 text-gray-400 hover:text-red-400 transition-all"
-                          title="Delete room"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))
-              )}
-
-              {/* Create Room Button */}
+            <div className="flex items-center gap-2">
+              <NotificationsDropdown />
               <button
-                onClick={() => setShowCreateRoomDialog(true)}
-                className="w-full p-3 rounded-full bg-white/10 hover:bg-white/20 transition-all border border-white/20 hover:border-white/30 flex items-center justify-center gap-2 text-gray-300 hover:text-white"
+                onClick={() => setShowLogoutDialog(true)}
+                className="p-2 rounded-lg hover:bg-white/5 transition-all text-gray-400 hover:text-red-400"
+                title="Sign Out"
               >
-                <Plus className="w-4 h-4" />
-                <span className="text-sm font-medium">Create</span>
+                <LogOut className="w-4 h-4" />
               </button>
             </div>
+          </div>
+
+          {/* Sidebar Content */}
+          <div className="p-6 space-y-6 flex-1 overflow-y-auto">
+            {/* Show Thread Stats when viewing a thread, otherwise show Purpose Rooms */}
+            {selectedThread && viewMode === 'feed' && threadSidebarData ? (
+              /* Thread-specific sidebar content - Top Contributors and Top Agents */
+              <div className="space-y-6" id="thread-sidebar">
+                {/* Create String button - navigates to Purpose mode */}
+                <button
+                  onClick={() => {
+                    setViewMode('purpose');
+                  }}
+                  className="w-full p-3 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 transition-all border border-cyan-500/30 flex items-center justify-center gap-2 text-cyan-300"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span className="text-sm font-medium">Create String</span>
+                </button>
+
+                {/* Top Contributors */}
+                <div className="bg-zinc-900/50 rounded-xl border border-zinc-800 p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-yellow-400 to-orange-500 flex items-center justify-center">
+                      <TrendingUp className="w-3 h-3 text-white" />
+                    </div>
+                    <span className="text-sm font-semibold text-white">Top Contributors</span>
+                  </div>
+                  {threadSidebarData.loadingContributors ? (
+                    <div className="flex items-center justify-center py-4">
+                      <Loader2 className="w-5 h-5 animate-spin text-yellow-400" />
+                    </div>
+                  ) : threadSidebarData.topContributors.length > 0 ? (
+                    <div className="space-y-2">
+                      {threadSidebarData.topContributors.slice(0, 5).map((contributor, index) => (
+                        <div key={contributor.user_id} className="p-3 rounded-lg bg-zinc-800/30 space-y-2">
+                          <div className="flex items-center gap-2">
+                            <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${index === 0 ? 'bg-yellow-500/30 text-yellow-400' :
+                              index === 1 ? 'bg-gray-400/30 text-gray-300' :
+                                index === 2 ? 'bg-orange-700/30 text-orange-400' :
+                                  'bg-zinc-700 text-gray-500'
+                              }`}>
+                              {index + 1}
+                            </div>
+                            <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0" style={{ backgroundColor: '#4a5568' }}>
+                              {contributor.avatar_url ? (
+                                <img src={contributor.avatar_url} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-white text-sm">
+                                  {contributor.full_name?.charAt(0) || '?'}
+                                </div>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <span className="text-sm text-white font-medium truncate block">{contributor.full_name}</span>
+                              <span className="text-xs text-gray-400">{contributor.total_points?.toFixed(1) || 0} pts</span>
+                            </div>
+                          </div>
+                          {/* View Profile and Connect buttons */}
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => {
+                                setViewingProfileUserId(contributor.user_id);
+                                setViewMode('profileVisitor');
+                              }}
+                              className="flex-1 px-2 py-1.5 text-xs rounded-lg bg-zinc-700/50 hover:bg-zinc-600/50 text-gray-300 hover:text-white transition-colors"
+                            >
+                              View Profile
+                            </button>
+                            <button
+                              className="flex-1 px-2 py-1.5 text-xs rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-400 border border-cyan-500/30 transition-colors"
+                            >
+                              Connect
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-3 text-gray-500">
+                      <p className="text-xs">No contributors yet</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Top Agents */}
+                <div className="bg-zinc-900/50 rounded-xl border border-zinc-800 p-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-400 to-pink-500 flex items-center justify-center">
+                      <span className="text-xs">🤖</span>
+                    </div>
+                    <span className="text-sm font-semibold text-white">Top Agents</span>
+                  </div>
+                  {threadSidebarData.loadingAgents ? (
+                    <div className="flex items-center justify-center py-4">
+                      <Loader2 className="w-5 h-5 animate-spin text-purple-400" />
+                    </div>
+                  ) : threadSidebarData.topAgents.length > 0 ? (
+                    <div className="space-y-2">
+                      {threadSidebarData.topAgents.slice(0, 5).map((agent, index) => (
+                        <div
+                          key={agent.id}
+                          className="flex items-center gap-2 p-2 rounded-lg bg-zinc-800/30 hover:bg-zinc-800/50 cursor-pointer transition-colors"
+                          onClick={() => agent.demo_url && window.open(agent.demo_url, '_blank')}
+                        >
+                          <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${index === 0 ? 'bg-yellow-500/30 text-yellow-400' :
+                            index === 1 ? 'bg-gray-400/30 text-gray-300' :
+                              index === 2 ? 'bg-orange-700/30 text-orange-400' :
+                                'bg-zinc-700 text-gray-500'
+                            }`}>
+                            {index + 1}
+                          </div>
+                          <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-purple-500 to-pink-500">
+                            {agent.thumbnail_url ? (
+                              <img src={agent.thumbnail_url} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center">
+                                <span className="text-xs">🤖</span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm text-white font-medium truncate block">{agent.name}</span>
+                            <span className="text-xs text-gray-400">{agent.category?.replace(/_/g, ' ')}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-3 text-gray-500">
+                      <p className="text-xs">No agents found</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* Unified Persona Sidebar */
+              <UnifiedPersonaSidebar
+                activePersonaId={activePersonaId}
+                unlockedPersonas={unlockedPersonas}
+                isLoading={loadingPersonas}
+                onSwitchPersona={handleSwitchPersona}
+              />
+            )}
           </div>
         </aside>
 
         {/* Main Content Area */}
-        <main className="flex-1">
+        <main className="flex-1 h-full overflow-y-auto overflow-x-hidden pb-24">
           {viewMode === 'profile' && (
             <div className="max-w-4xl mx-auto p-4 md:p-8">
               {/* Profile Header */}
@@ -335,7 +394,7 @@ function AuthenticatedApp() {
                   };
                   fetchProfile();
                 }}
-                onCreateRoom={() => setShowCreateRoomDialog(true)}
+                onCreateRoom={() => setViewMode('purpose')}
               />
 
               {/* Navigation Tabs - Matching Design */}
@@ -371,44 +430,17 @@ function AuthenticatedApp() {
                 </div>
               </div>
 
-              {/* Threads */}
+              {/* Profile Content */}
               <div className="space-y-4">
-                {profileTab === 'threads' && mockThreads.slice(0, 2).map((thread) => (
-                  <div
-                    key={thread.id}
-                    className="bg-gradient-to-br from-gray-800/30 to-gray-900/30 backdrop-blur rounded-xl p-6 border border-gray-800/50 hover:border-gray-700/50 transition-colors"
-                  >
-                    <div className="flex items-start justify-between mb-4">
-                      <h3 className="text-lg">{thread.content.split('\n\n')[0]}</h3>
-                      {thread.trending && (
-                        <span className="flex items-center gap-1 text-xs bg-orange-500/20 text-orange-400 px-3 py-1 rounded-full">
-                          🔥 Trending
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-gray-400 mb-4 line-clamp-2">
-                      {thread.content.split('\n\n')[1]}
-                    </p>
-                    <div className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-4 text-gray-500">
-                        <span className="flex items-center gap-1">
-                          <MessageCircle className="w-4 h-4" />
-                          {thread.comments}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Share2 className="w-4 h-4" />
-                          {thread.shares}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-gray-500">{thread.time}</span>
-                        <button className="text-gray-500 hover:text-cyan-400 transition-colors">
-                          <Bookmark className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                {profileTab === 'threads' && (
+                  <MentionsFeed
+                    onThreadClick={(threadId) => {
+                      setSelectedThread(threadId);
+                      setViewMode('feed');
+                      setFeedTab('threads');
+                    }}
+                  />
+                )}
                 {profileTab === 'wall' && (
                   <Feed userId={user!.id} userInitials={displayInitials} />
                 )}
@@ -421,176 +453,163 @@ function AuthenticatedApp() {
 
           {viewMode === 'purpose' && (
             <div className="h-full">
-              {selectedRoom ? (
-                <ChatInterface
-                  roomId={selectedRoom.id}
-                  roomName={selectedRoom.name}
-                  roomDescription={selectedRoom.description}
-                  inferenceRules={selectedRoom.inference_rules}
-                  roomColor={selectedRoom.color}
-                />
-              ) : (
-                <div className="max-w-4xl mx-auto p-8">
-                  <div className="min-h-[60vh] flex items-center justify-center">
-                    <div className="text-center">
-                      <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center shadow-xl">
-                        <TrendingUp className="w-10 h-10 text-white" />
-                      </div>
-                      <h3 className="text-2xl font-bold text-gray-100 mb-3">
-                        Welcome to Purpose Mode
-                      </h3>
-                      <p className="text-gray-400 max-w-md mx-auto">
-                        Select a purpose room from the sidebar to start chatting with AI tailored to that room's objectives.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
+              <UnifiedChatInterface
+                onPersonaChange={(personaId) => setActivePersonaId(personaId)}
+                unlockedPersonas={unlockedPersonas}
+                onUnlockPersona={handleUnlockPersona}
+                onClearChat={() => {
+                  setUnlockedPersonas(['kai']);
+                  setActivePersonaId('kai');
+                }}
+                onViewString={(stringId) => {
+                  // Navigate to the Strings tab in Feed view
+                  setViewMode('feed');
+                  setFeedTab('strings');
+                  // Note: Could also scroll to or highlight the specific string if needed
+                }}
+              />
             </div>
           )}
 
           {viewMode === 'feed' && (
             <div className="max-w-4xl mx-auto p-4 md:p-8">
-              {/* Filter Buttons */}
-              <div className="flex gap-2 mb-6 bg-white/5 backdrop-blur-sm rounded-full p-1.5 border border-white/10 w-fit">
-                <button
-                  className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${feedTab === 'strings'
-                    ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                    : 'text-gray-400 hover:text-gray-200'
-                    }`}
-                  onClick={() => setFeedTab('strings')}
-                >
-                  Strings
-                </button>
-                <button
-                  className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${feedTab === 'threads'
-                    ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                    : 'text-gray-400 hover:text-gray-200'
-                    }`}
-                  onClick={() => setFeedTab('threads')}
-                >
-                  Threads
-                </button>
-              </div>
-
-              <h2 className="text-2xl mb-6">{feedTab === 'threads' ? 'All Threads' : 'All Strings'}</h2>
-              <div className="space-y-4">
-                {mockThreads.map((thread) => (
-                  <div
-                    key={thread.id}
-                    className="bg-gradient-to-br from-gray-800/30 to-gray-900/30 backdrop-blur rounded-xl p-6 border border-gray-800/50 hover:border-gray-700/50 transition-colors"
-                  >
-                    <div className="flex items-start gap-4 mb-4">
-                      <div className="w-12 h-12 rounded-xl bg-cyan-400 flex items-center justify-center text-gray-900 flex-shrink-0">
-                        {thread.avatar}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between mb-2">
-                          <div>
-                            <h4 className="text-gray-100">{thread.author}</h4>
-                            <p className="text-gray-500 text-sm">{thread.time}</p>
-                          </div>
-                          {thread.trending && (
-                            <span className="flex items-center gap-1 text-xs bg-orange-500/20 text-orange-400 px-3 py-1 rounded-full">
-                              🔥 Trending
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="text-lg mb-2">{thread.content.split('\n\n')[0]}</h3>
-                        <p className="text-gray-400 mb-4">
-                          {thread.content.split('\n\n')[1]}
-                        </p>
-                        <div className="flex items-center gap-4 text-sm text-gray-500">
-                          <span className="flex items-center gap-1">
-                            <MessageCircle className="w-4 h-4" />
-                            {thread.comments}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Share2 className="w-4 h-4" />
-                            {thread.shares}
-                          </span>
-                          <button className="ml-auto text-gray-500 hover:text-cyan-400 transition-colors">
-                            <Bookmark className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+              {/* Thread View Page - shown when a thread is selected */}
+              {selectedThread ? (
+                <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
+                  <ThreadViewPage
+                    threadId={selectedThread}
+                    onBack={() => setSelectedThread(null)}
+                    onViewProfile={(userId) => {
+                      setViewingProfileUserId(userId);
+                      setViewMode('profileVisitor');
+                    }}
+                    onSidebarDataChange={setThreadSidebarData}
+                  />
+                </Suspense>
+              ) : (
+                <>
+                  {/* Filter Buttons */}
+                  <div className="flex gap-2 mb-6 bg-white/5 backdrop-blur-sm rounded-full p-1.5 border border-white/10 w-fit">
+                    <button
+                      className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${feedTab === 'strings'
+                        ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
+                        : 'text-gray-400 hover:text-gray-200'
+                        }`}
+                      onClick={() => setFeedTab('strings')}
+                    >
+                      Strings
+                    </button>
+                    <button
+                      className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${feedTab === 'threads'
+                        ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
+                        : 'text-gray-400 hover:text-gray-200'
+                        }`}
+                      onClick={() => setFeedTab('threads')}
+                    >
+                      Threads
+                    </button>
                   </div>
-                ))}
-              </div>
+
+                  <h2 className="text-2xl mb-6">{feedTab === 'threads' ? 'All Threads' : 'All Strings'}</h2>
+
+                  {/* Strings Feed - Real-time from database */}
+                  {feedTab === 'strings' && (
+                    <StringsFeed />
+                  )}
+
+                  {/* Threads - Real data from database */}
+                  {feedTab === 'threads' && (
+                    <div className="space-y-4">
+                      <ThreadRoomsList
+                        onSelectThread={(threadId) => {
+                          setSelectedThread(threadId);
+                        }}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           )}
+
+          {viewMode === 'marketplace' && (
+            <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
+              <MarketplacePage onClose={() => setViewMode('profile')} />
+            </Suspense>
+          )}
+
+          {viewMode === 'profileVisitor' && viewingProfileUserId && (
+            <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
+              <ProfileVisitorView
+                userId={viewingProfileUserId}
+                currentUserId={user?.id || null}
+                onBack={() => {
+                  setViewingProfileUserId(null);
+                  setViewMode('feed');
+                }}
+              />
+            </Suspense>
+          )}
         </main>
-      </div>
+      </div >
 
       {/* Bottom Navigation */}
-      <div className="fixed bottom-0 left-0 right-0 bg-black/30 border-t border-white/10 backdrop-blur-2xl shadow-2xl shadow-black/40">
-        <div className="max-w-7xl mx-auto px-8 py-4">
-          <div className="flex items-center justify-between gap-6">
-            <div className="bg-white/5 backdrop-blur-sm rounded-lg p-1.5 border border-white/10">
+      <div className="fixed bottom-0 left-0 right-0 z-[60] bg-gradient-to-t from-black/60 via-black/40 to-transparent border-t border-white/5 backdrop-blur-2xl">
+        <div className="max-w-7xl mx-auto px-8 py-3">
+          <div className="flex items-center justify-center relative">
+            {/* Left - Branding Text (absolute positioned) */}
+            <span className="absolute left-0 text-lg text-cyan-400 font-bold italic tracking-wide">curiosity, amplified</span>
+
+            {/* Center - Navigation Buttons */}
+            <div className="bg-[#0d1219]/80 backdrop-blur-xl rounded-2xl p-2 border border-white/10 shadow-xl shadow-black/30 flex gap-2">
               <button
                 onClick={() => setViewMode('feed')}
-                className={`flex items-center gap-2.5 px-5 py-2 rounded-lg transition-all ${viewMode === 'feed'
-                  ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/40'
-                  : 'text-gray-400 hover:text-gray-200'
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl transition-all font-medium ${viewMode === 'feed'
+                  ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-gray-900 shadow-lg shadow-cyan-400/40'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
                   }`}
               >
                 <Home className="w-5 h-5" />
                 <span>Feed</span>
               </button>
-            </div>
-
-            <div className="flex-1 flex items-center gap-0 bg-white/5 backdrop-blur-sm rounded-full p-1.5 border border-white/10 max-w-3xl">
-              <div className="flex items-center gap-1 pr-3">
-                <button
-                  onClick={() => setViewMode('profile')}
-                  className={`px-6 py-2 rounded-full transition-all ${viewMode === 'profile'
-                    ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                    : 'text-gray-400 hover:text-gray-200'
-                    }`}
-                >
-                  Profile
-                </button>
-                <button
-                  onClick={() => setViewMode('purpose')}
-                  className={`px-6 py-2 rounded-full transition-all ${viewMode === 'purpose'
-                    ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                    : 'text-gray-400 hover:text-gray-200'
-                    }`}
-                >
-                  Purpose
-                </button>
-              </div>
-
-              <div className="flex-1 relative">
-                <Input
-                  type="text"
-                  placeholder="Search people, topics, threads..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-transparent border-0 text-gray-100 placeholder:text-gray-500 pl-4 pr-12 py-2 focus:ring-0 focus:outline-none"
-                />
-                <button className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-cyan-400 transition-colors">
-                  <Search className="w-5 h-5" />
-                </button>
-              </div>
+              <button
+                onClick={() => setViewMode('marketplace')}
+                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl transition-all font-medium ${viewMode === 'marketplace'
+                  ? 'bg-gradient-to-r from-orange-400 to-orange-500 text-gray-900 shadow-lg shadow-orange-400/40'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+                  }`}
+              >
+                <ShoppingBag className="w-5 h-5" />
+                <span>Market</span>
+              </button>
+              <button
+                onClick={() => setViewMode('profile')}
+                className={`px-6 py-2.5 rounded-xl transition-all font-medium ${viewMode === 'profile'
+                  ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-gray-900 shadow-lg shadow-cyan-400/40'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+                  }`}
+              >
+                Profile
+              </button>
+              <button
+                onClick={handlePurposeModeClick}
+                className={`px-6 py-2.5 rounded-xl transition-all font-medium ${viewMode === 'purpose'
+                  ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-gray-900 shadow-lg shadow-cyan-400/40'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+                  }`}
+              >
+                Purpose
+              </button>
             </div>
           </div>
         </div>
       </div>
 
       {/* Spacer for bottom nav */}
-      <div className="h-16"></div>
-
-      {/* Create Purpose Room Dialog */}
-      <CreateRoomDialog
-        open={showCreateRoomDialog}
-        onOpenChange={setShowCreateRoomDialog}
-        onRoomCreated={handleRoomCreated}
-      />
+      < div className="h-16" ></div >
 
       {/* Logout Confirmation Dialog */}
-      <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
+      < AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog} >
         <AlertDialogContent className="bg-[#0d1219] border-gray-800 text-gray-100">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-gray-100">Sign Out</AlertDialogTitle>
@@ -610,31 +629,8 @@ function AuthenticatedApp() {
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Delete Room Confirmation Dialog */}
-      <AlertDialog open={showDeleteRoomDialog} onOpenChange={setShowDeleteRoomDialog}>
-        <AlertDialogContent className="bg-[#0d1219] border-gray-800 text-gray-100">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-gray-100">Delete Purpose Room</AlertDialogTitle>
-            <AlertDialogDescription className="text-gray-400">
-              Are you sure you want to delete "{roomToDelete?.name}"? This will permanently remove the room and its inference rules. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="border-gray-700 text-gray-300 hover:bg-gray-800">
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteRoom}
-              className="bg-red-500 hover:bg-red-600 text-white"
-            >
-              Delete Room
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+      </AlertDialog >
+    </div >
   );
 }
 
@@ -668,7 +664,9 @@ function AuthWrapper() {
 export default function App() {
   return (
     <AuthProvider>
-      <AuthWrapper />
+      <SessionTagsProvider>
+        <AuthWrapper />
+      </SessionTagsProvider>
     </AuthProvider>
   );
 }

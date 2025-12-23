@@ -1,105 +1,113 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { genAI, MODELS } from './ai/client';
 
-const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-
-if (!GEMINI_API_KEY) {
-  console.warn('Missing VITE_GEMINI_API_KEY environment variable. AI features will not work.');
+if (!genAI) {
+  console.warn('Gemini AI features will not work: AI client not configured.');
 }
-
-const genAI = new GoogleGenerativeAI(GEMINI_API_KEY || '');
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  personaId?: string;
 }
 
 /**
- * Generate inference rules (system prompt) based on room purpose
+ * Thread Summary Response structure
  */
-export async function generateInferenceRules(
-  roomName: string,
-  roomDescription: string
-): Promise<string> {
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
-
-  const metaPrompt = `You are an expert system prompt generator. Your goal is to create a highly specific, immersive, and strict system prompt for an AI assistant based on the following room purpose.
-
-Room Name: ${roomName}
-Room Purpose/Description: ${roomDescription}
-
-Create a system prompt (3-5 sentences) that strictly enforces this specific persona.
-The generated prompt MUST include these instructions:
-1. Adopt a distinct tone and personality that perfectly matches the room's purpose.
-2. STRICTLY REFUSE to answer any questions that are unrelated to this specific purpose. If a user asks about something else, politely redirect them to the room's topic.
-3. Format the output using Markdown (bolding key terms, using lists where appropriate) to make it visually engaging.
-4. Never break character.
-5. At the end of your response, explicitly suggest 1-2 specific areas where human insight, discussion, or personal experience would be valuable to deepen the conversation.
-
-Return ONLY the system prompt text, nothing else.`;
-
-  const result = await model.generateContent(metaPrompt);
-  const response = result.response;
-  const inferenceRules = response.text().trim();
-
-  return inferenceRules;
+export interface ThreadSummaryResponse {
+  keyInsights: string[];
+  discussionPrompts: string[];
+  overallTheme: string;
+  engagementLevel: 'hot' | 'thinking' | 'insightful';
+  disagreements: string[];
+  unresolvedTensions: string[];
 }
 
 /**
- * Send a chat message with inference rules context
+ * Generate a structured AI summary from thread source strings
+ * Creates bullet-pointed insights, disagreements, and discussion prompts
  */
-export async function sendChatMessage(
-  message: string,
-  inferenceRules: string,
-  conversationHistory: ChatMessage[] = []
-): Promise<string> {
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-2.0-flash',
-    systemInstruction: inferenceRules
-  });
+export async function generateThreadSummary(
+  threadTitle: string,
+  strings: { title: string; content: string }[]
+): Promise<ThreadSummaryResponse> {
+  if (!genAI) throw new Error('AI not configured: missing VITE_GEMINI_API_KEY');
+  const model = genAI.getGenerativeModel({ model: MODELS.FLASH });
 
-  // Build conversation history
-  const chatHistory = conversationHistory.map(msg => ({
-    role: msg.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: msg.content }]
-  }));
+  const stringsText = strings.map((s, i) =>
+    `[${i + 1}] "${s.title}": ${s.content}`
+  ).join('\n\n');
 
-  const chat = model.startChat({
-    history: chatHistory
-  });
+  const prompt = `You are analyzing a discussion thread to generate an AI summary that captures the essence of human perspectives — especially where they conflict.
 
-  const result = await chat.sendMessage(message);
-  const response = result.response;
-  return response.text();
+**Thread Title:** ${threadTitle}
+
+**Source Perspectives (${strings.length} contributions):**
+${stringsText}
+
+Your job is NOT to resolve the discussion. It's to map the territory honestly — including the places where people disagree, where tension remains unresolved, and where human experience would add the most value.
+
+Generate a structured analysis in JSON format:
+
+{
+  "overallTheme": "A compelling 1-2 sentence summary of what this thread is really wrestling with",
+  "keyInsights": [
+    "A specific pattern or observation that emerged across perspectives",
+    "Something most contributors seemed to agree on (if anything)",
+    "A surprising or counterintuitive point that was raised"
+  ],
+  "disagreements": [
+    "A clear point of tension between perspectives (name the disagreement, not a resolution)",
+    "Another area where contributors see things differently"
+  ],
+  "unresolvedTensions": [
+    "A question that remains open — where human input would genuinely help",
+    "An area where more lived experience is needed"
+  ],
+  "discussionPrompts": [
+    "A thought-provoking question that invites personal stories",
+    "A question that challenges the dominant perspective"
+  ],
+  "engagementLevel": "hot|thinking|insightful"
 }
 
-/**
- * Stream chat message with inference rules context
- */
-export async function streamChatMessage(
-  message: string,
-  inferenceRules: string,
-  conversationHistory: ChatMessage[] = [],
-  onChunk: (chunk: string) => void
-): Promise<void> {
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-2.0-flash',
-    systemInstruction: inferenceRules
-  });
+Guidelines:
+- DO NOT smooth over disagreements. Name them clearly.
+- unresolvedTensions should feel like genuine invitations for human wisdom, not AI placeholders
+- keyInsights should be specific to this thread, not generic advice
+- Use "hot" if there's active debate, "thinking" if it's reflective, "insightful" if comments are high-quality
+- Keep each array to 2-3 items max
+- Make prompts feel conversational, like a friend asking
 
-  // Build conversation history
-  const chatHistory = conversationHistory.map(msg => ({
-    role: msg.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: msg.content }]
-  }));
+Return ONLY valid JSON, no markdown code blocks.`;
 
-  const chat = model.startChat({
-    history: chatHistory
-  });
+  try {
+    const result = await model.generateContent(prompt);
+    const response = result.response.text().trim();
 
-  const result = await chat.sendMessageStream(message);
+    // Parse JSON response
+    const cleanJson = response.replace(/```json\n?|\n?```/g, '').trim();
+    const parsed = JSON.parse(cleanJson) as ThreadSummaryResponse;
 
-  for await (const chunk of result.stream) {
-    const chunkText = chunk.text();
-    onChunk(chunkText);
+    return parsed;
+  } catch (error) {
+    console.error('Error generating thread summary:', error);
+    // Return fallback
+    return {
+      overallTheme: `This thread explores different perspectives on "${threadTitle}"`,
+      keyInsights: [
+        'Multiple viewpoints have been shared on this topic',
+        'The discussion reveals diverse experiences and approaches'
+      ],
+      disagreements: [],
+      unresolvedTensions: [
+        'More perspectives are needed to fully understand this topic'
+      ],
+      discussionPrompts: [
+        'What has been your personal experience with this?',
+        'Do you see it differently?'
+      ],
+      engagementLevel: 'thinking'
+    };
   }
 }
+

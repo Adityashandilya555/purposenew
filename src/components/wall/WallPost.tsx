@@ -4,6 +4,7 @@ import { WallPost as WallPostType, WallComment, useWallPosts } from '../../hooks
 import { formatDistanceToNow } from '../../lib/dateUtils';
 import { Button } from '../ui/button';
 import { Loader2, Send } from 'lucide-react';
+import { logger } from '../../lib/logger';
 
 interface WallPostProps {
     post: WallPostType;
@@ -26,7 +27,7 @@ export function WallPost({ post, currentUserId, onDeleted }: WallPostProps) {
     const { deletePost, likePost, unlikePost, fetchComments, createComment, deleteComment, votePoll } = useWallPosts();
 
     // Debug: Log user_id comparison
-    console.log('🔍 WallPost Debug:', {
+    logger.debug('WallPost Debug:', {
         postId: post.id,
         postUserId: post.user_id,
         currentUserId: currentUserId,
@@ -46,7 +47,7 @@ export function WallPost({ post, currentUserId, onDeleted }: WallPostProps) {
 
     // Handle delete
     const handleDelete = async (e: React.MouseEvent) => {
-        console.log('🔴 handleDelete called! postId:', post.id);
+        logger.debug('handleDelete called! postId:', post.id);
         e.preventDefault();
         e.stopPropagation();
 
@@ -54,13 +55,13 @@ export function WallPost({ post, currentUserId, onDeleted }: WallPostProps) {
         // if (!window.confirm('Are you sure you want to delete this post?')) return;
 
         setIsDeleting(true);
-        console.log('🔴 Calling deletePost...');
+        logger.debug('Calling deletePost...');
         const success = await deletePost(post.id);
-        console.log('🔴 deletePost result:', success);
+        logger.debug('deletePost result:', success);
         setIsDeleting(false);
 
         if (success) {
-            console.log('🔴 Delete successful, calling onDeleted');
+            logger.debug('Delete successful, calling onDeleted');
             onDeleted?.();
         }
     };
@@ -198,10 +199,10 @@ export function WallPost({ post, currentUserId, onDeleted }: WallPostProps) {
                                     onClick={() => handleVote(option.id)}
                                     disabled={!!post.user_vote}
                                     className={`relative w-full text-left p-3 rounded-lg border transition-all overflow-hidden group ${isSelected
-                                            ? 'border-cyan-500/50 bg-cyan-500/10'
-                                            : post.user_vote
-                                                ? 'border-gray-800 bg-gray-800/20 opacity-75'
-                                                : 'border-gray-700 bg-gray-800/40 hover:border-cyan-500/30 hover:bg-gray-800/60'
+                                        ? 'border-cyan-500/50 bg-cyan-500/10'
+                                        : post.user_vote
+                                            ? 'border-gray-800 bg-gray-800/20 opacity-75'
+                                            : 'border-gray-700 bg-gray-800/40 hover:border-cyan-500/30 hover:bg-gray-800/60'
                                         }`}
                                 >
                                     {/* Progress Bar Background */}

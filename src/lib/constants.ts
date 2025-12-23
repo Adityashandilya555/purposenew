@@ -1,3 +1,6 @@
+// Default Purpose Room ID - must match the UUID in purpose_room_v2_migration.sql
+export const DEFAULT_ROOM_ID = '00000000-0000-0000-0000-000000000001';
+
 export const colorOptions = [
     { id: 'purple', gradient: 'linear-gradient(to bottom right, #c084fc, #9333ea)', tailwind: 'from-purple-400 to-purple-600' },
     { id: 'blue', gradient: 'linear-gradient(to bottom right, #60a5fa, #2563eb)', tailwind: 'from-blue-400 to-blue-600' },

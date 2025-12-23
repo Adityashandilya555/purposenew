@@ -3,6 +3,9 @@ import { Bell, Check, X, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { getPendingRequests, acceptConnectionRequest, rejectConnectionRequest, ConnectedUser } from '../../lib/connectionService';
 
+// Session storage key for tracking shown notifications
+const SESSION_KEY_NOTIFICATION_SHOWN = 'purpose_connection_notification_shown';
+
 interface NotificationsDropdownProps {
     onOpenConnectionDialog?: (tab: 'requests') => void;
 }
@@ -12,8 +15,10 @@ export function NotificationsDropdown({ onOpenConnectionDialog }: NotificationsD
     const [pendingRequests, setPendingRequests] = useState<ConnectedUser[]>([]);
     const [loading, setLoading] = useState(false);
     const [actionLoading, setActionLoading] = useState<Set<string>>(new Set());
-    const [hasShownLoginAlert, setHasShownLoginAlert] = useState(false);
     const dropdownRef = useRef<HTMLDivElement>(null);
+
+    // Track if we've shown the notification this session
+    const hasShownRef = useRef(sessionStorage.getItem(SESSION_KEY_NOTIFICATION_SHOWN) === 'true');
 
     // Fetch pending requests
     const fetchRequests = async () => {
@@ -22,8 +27,11 @@ export function NotificationsDropdown({ onOpenConnectionDialog }: NotificationsD
             const requests = await getPendingRequests();
             setPendingRequests(requests);
 
-            // Show login alert if there are pending requests and haven't shown yet
-            if (requests.length > 0 && !hasShownLoginAlert) {
+            // Show login alert ONLY ONCE per session
+            if (requests.length > 0 && !hasShownRef.current) {
+                hasShownRef.current = true;
+                sessionStorage.setItem(SESSION_KEY_NOTIFICATION_SHOWN, 'true');
+
                 toast.info(
                     `You have ${requests.length} pending connection request${requests.length > 1 ? 's' : ''}!`,
                     {
@@ -36,7 +44,6 @@ export function NotificationsDropdown({ onOpenConnectionDialog }: NotificationsD
                         }
                     }
                 );
-                setHasShownLoginAlert(true);
             }
         } catch (error) {
             console.error('Error fetching requests:', error);
@@ -45,11 +52,11 @@ export function NotificationsDropdown({ onOpenConnectionDialog }: NotificationsD
         }
     };
 
-    // Fetch on mount and periodically
+    // Fetch on mount and periodically (but notification only shows once)
     useEffect(() => {
         fetchRequests();
 
-        // Refresh every 30 seconds
+        // Refresh every 30 seconds (updates badge count, but won't re-toast)
         const interval = setInterval(fetchRequests, 30000);
         return () => clearInterval(interval);
     }, []);
@@ -133,9 +140,9 @@ export function NotificationsDropdown({ onOpenConnectionDialog }: NotificationsD
                 )}
             </button>
 
-            {/* Dropdown */}
+            {/* Dropdown - appears below button, high z-index to overlay cover photo */}
             {isOpen && (
-                <div className="absolute right-0 top-full mt-2 w-80 bg-zinc-900/95 backdrop-blur-xl border border-zinc-700/50 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden z-50">
+                <div className="absolute left-0 top-full mt-2 w-80 bg-zinc-900/95 backdrop-blur-xl border border-zinc-700/50 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden z-[9999]">
                     {/* Header */}
                     <div className="px-4 py-3 border-b border-zinc-800/50 flex items-center justify-between">
                         <h3 className="font-semibold text-white">Connection Requests</h3>

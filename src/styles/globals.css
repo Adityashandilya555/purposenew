@@ -184,6 +184,12 @@
   }
 }
 
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
 html {
   font-size: var(--font-size);
 }
