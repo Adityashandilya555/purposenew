@@ -125,7 +125,7 @@ export async function getThreadAISummary(
 /**
  * Save or update AI summary in the database
  */
-async function saveAISummary(
+export async function saveAISummary(
     threadRoomId: string,
     summary: ThreadSummaryResponse,
     sourceStringCount: number,

@@ -193,3 +193,136 @@ body {
 html {
   font-size: var(--font-size);
 }
+
+/* ==========================================================================
+   Admin Event Editor Styles
+   ========================================================================== */
+
+/* Style selection buttons */
+.style-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid rgb(55 65 81);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.style-option:hover {
+  border-color: rgba(236, 72, 153, 0.5);
+}
+
+.style-option.active {
+  border-color: rgb(236 72 153);
+  background-color: rgba(236, 72, 153, 0.1);
+}
+
+.style-option .icon {
+  font-size: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.style-option .name {
+  font-weight: 600;
+  color: white;
+}
+
+.style-option .desc {
+  font-size: 0.75rem;
+  color: rgb(156 163 175);
+  text-align: center;
+}
+
+/* Questionnaire row */
+.questionnaire-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  padding: 0.75rem;
+  background-color: rgba(30, 41, 59, 0.5);
+  border-radius: 0.5rem;
+}
+
+.questionnaire-row:hover {
+  background-color: rgba(30, 41, 59, 0.7);
+}
+
+/* Weight select styling */
+.weight-select {
+  background-color: rgb(55 65 81);
+  border: none;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.weight-select option[value="high"] {
+  color: rgb(244 114 182);
+}
+
+.weight-select option[value="medium"] {
+  color: rgb(250 204 21);
+}
+
+.weight-select option[value="low"] {
+  color: rgb(156 163 175);
+}
+
+/* Duration slider */
+.duration-slider {
+  width: 100%;
+  height: 0.5rem;
+  background: rgb(55 65 81);
+  border-radius: 0.5rem;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.duration-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1rem;
+  height: 1rem;
+  background: rgb(168 85 247);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.duration-slider::-webkit-slider-thumb:hover {
+  background: rgb(192 132 252);
+}
+
+.duration-slider::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  background: rgb(168 85 247);
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+}
+
+/* Similarity threshold slider */
+.similarity-slider {
+  width: 100%;
+  height: 0.375rem;
+  background: rgb(55 65 81);
+  border-radius: 0.375rem;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.similarity-slider::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: rgb(168 85 247);
+  border-radius: 50%;
+  cursor: pointer;
+}

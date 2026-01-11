@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { logger } from '../lib/logger';
 import { supabase } from '../lib/supabase';
 import { compressImage, uploadMultipleImages, deleteImage } from '../lib/imageUtils';
 import { toast } from 'sonner';
@@ -104,7 +105,7 @@ export function useWallPosts() {
     const deletePost = useCallback(async (postId: string): Promise<boolean> => {
         try {
             setLoading(true);
-            console.log('🗑️ Deleting post:', postId);
+            logger.debug('🗑️ Deleting post:', postId);
 
             // Get post images for cleanup
             const { data: post, error: fetchError } = await supabase
@@ -143,7 +144,7 @@ export function useWallPosts() {
                 throw deleteError;
             }
 
-            console.log('✅ Post deleted successfully');
+            logger.debug('✅ Post deleted successfully');
             toast.success('Post deleted!');
             return true;
         } catch (err) {

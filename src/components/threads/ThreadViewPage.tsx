@@ -2,7 +2,7 @@
  * Thread View Page Component - Redesigned to Match Reference
  * 
  * Features:
- * - Tabs navigation (Discussion, Market, Members, Polls)
+ * - Tabs navigation (Discussion, Members, Polls)
  * - Two-column layout (main content + right sidebar)
  * - STRING CONCLUSION section with AI Take inside
  * - Points Requiring Human Insight with collapsible discussions
@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useRef } from 'react';
+import { logger } from '../../lib/logger';
 import { ArrowLeft, Hash, MessageSquare, BarChart3, Users, Eye, ChevronDown, ChevronUp, Lock, Sparkles, TrendingUp, User, Loader2, Plus, ThumbsUp, Reply, ChevronRight, ExternalLink, Clock, AlertCircle, Home, UserPlus, ShoppingBag, X, Star, Search, Trash2, AlertTriangle } from 'lucide-react';
 import { getThreadRoom, getThreadWithDetails, ThreadRoomWithDetails, getThreadComments, addThreadComment, ThreadRoom, ThreadComment, deleteThreadComment, incrementThreadViewCount, getThreadMembersFull, checkUserStringContribution, ThreadMemberFull, markThreadEngaged, clearMemberCache, recordThreadView } from '../../lib/threadService';
 import { ThreadPoll as PollData, getThreadPolls, createPoll, subscribeToPolls } from '../../lib/threadPollService';
@@ -23,7 +24,6 @@ import { MentionInput } from '../ui/MentionInput';
 import { ThreadPoll } from './ThreadPoll';
 import { toast } from 'sonner';
 import { formatDistanceToNow } from '../../lib/dateUtils';
-import { getProductsByHashtags, MarketplaceProduct, formatPrice, trackEvent } from '../../lib/marketplaceService';
 import { sendConnectionRequest, removeConnection, getConnectionStatus } from '../../lib/connectionService';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -31,6 +31,7 @@ import { ProfileViewModal } from './ProfileViewModal';
 
 interface ThreadViewPageProps {
     threadId: string;
+    initialCustomRoomId?: string | null;
     onBack: () => void;
     onViewProfile?: (userId: string) => void;
     onSidebarDataChange?: (data: ThreadSidebarData | null) => void;
@@ -39,15 +40,13 @@ interface ThreadViewPageProps {
 // Sidebar data to pass to parent for left sidebar
 export interface ThreadSidebarData {
     topContributors: TopContributor[];
-    topAgents: MarketplaceProduct[];
     loadingContributors: boolean;
-    loadingAgents: boolean;
     allHashtags: string[];
 }
 
 type TabType = 'discussion' | 'rooms' | 'members' | 'polls';
 
-export function ThreadViewPage({ threadId, onBack, onViewProfile, onSidebarDataChange }: ThreadViewPageProps) {
+export function ThreadViewPage({ threadId, initialCustomRoomId, onBack, onViewProfile, onSidebarDataChange }: ThreadViewPageProps) {
     const [thread, setThread] = useState<ThreadRoomWithDetails | null>(null);
     const [polls, setPolls] = useState<PollData[]>([]);
     const [comments, setComments] = useState<ThreadComment[]>([]);
@@ -64,15 +63,7 @@ export function ThreadViewPage({ threadId, onBack, onViewProfile, onSidebarDataC
     const [newPollOptions, setNewPollOptions] = useState(['', '']);
     const [creatingPoll, setCreatingPoll] = useState(false);
 
-    // Explore marketplace state
-    const [showExploreModal, setShowExploreModal] = useState(false);
-    const [exploreProducts, setExploreProducts] = useState<(MarketplaceProduct & { matchScore: number; matchedTags: string[] })[]>([]);
-    const [loadingExplore, setLoadingExplore] = useState(false);
-    const [exploreSearch, setExploreSearch] = useState('');
 
-    // Top Agents state (actual marketplace products, not user profiles)
-    const [topAgents, setTopAgents] = useState<(MarketplaceProduct & { matchScore: number; matchedTags: string[] })[]>([]);
-    const [loadingTopAgents, setLoadingTopAgents] = useState(false);
 
     // Collapsible widget states
     const [conclusionCollapsed, setConclusionCollapsed] = useState(false);
@@ -218,21 +209,7 @@ export function ThreadViewPage({ threadId, onBack, onViewProfile, onSidebarDataC
                 const contributors = await getTopContributors(threadId, 10);
                 setTopContributors(contributors.filter(c => c.total_points > 0));
 
-                // Load top agents (actual marketplace products) based on thread hashtags
-                setLoadingTopAgents(true);
-                try {
-                    const hashtags = threadData.source_strings
-                        ? threadData.source_strings.flatMap(s => s.hashtags || [])
-                        : [];
-                    if (hashtags.length > 0) {
-                        const agents = await getProductsByHashtags(hashtags, 5);
-                        setTopAgents(agents);
-                    }
-                } catch (err) {
-                    console.error('Error loading top agents:', err);
-                } finally {
-                    setLoadingTopAgents(false);
-                }
+
             }
 
             // Load members, polls, comments, purpose rooms, and check string contribution in parallel
@@ -284,18 +261,23 @@ export function ThreadViewPage({ threadId, onBack, onViewProfile, onSidebarDataC
         loadThread();
     }, [threadId]);
 
+    // Auto-switch to Custom Rooms tab when coming from event completion
+    useEffect(() => {
+        if (initialCustomRoomId !== undefined && initialCustomRoomId !== null) {
+            setActiveTab('rooms');
+        }
+    }, [initialCustomRoomId]);
+
     // Pass sidebar data to parent for left sidebar display
     // Using JSON.stringify for stable dependency comparison
-    const sidebarDataRef = useRef({ topContributors, topAgents, loadingTopAgents, allHashtags });
-    sidebarDataRef.current = { topContributors, topAgents, loadingTopAgents, allHashtags };
+    const sidebarDataRef = useRef({ topContributors, allHashtags });
+    sidebarDataRef.current = { topContributors, allHashtags };
 
     useEffect(() => {
         if (onSidebarDataChange) {
             onSidebarDataChange({
                 topContributors: sidebarDataRef.current.topContributors,
-                topAgents: sidebarDataRef.current.topAgents,
                 loadingContributors: false,
-                loadingAgents: sidebarDataRef.current.loadingTopAgents,
                 allHashtags: sidebarDataRef.current.allHashtags
             });
         }
@@ -306,7 +288,7 @@ export function ThreadViewPage({ threadId, onBack, onViewProfile, onSidebarDataC
             }
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [topContributors.length, topAgents.length, loadingTopAgents, allHashtags.length]);
+    }, [topContributors.length, allHashtags.length]);
 
     const handleSubmitComment = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -348,7 +330,7 @@ export function ThreadViewPage({ threadId, onBack, onViewProfile, onSidebarDataC
                 details = `Response to insight: "${replyToInsight.question.slice(0, 50)}..."`;
             }
 
-            console.log('🔥 [DEBUG] About to award points:', { userId: result.data.user_id, threadId, contributionType, commentId: result.data.id });
+            logger.debug('🔥 [DEBUG] About to award points:', { userId: result.data.user_id, threadId, contributionType, commentId: result.data.id });
 
             const pointsResult = await awardContributorPoints(
                 result.data.user_id,
@@ -358,7 +340,7 @@ export function ThreadViewPage({ threadId, onBack, onViewProfile, onSidebarDataC
                 result.data.id
             );
 
-            console.log('🔥 [DEBUG] Points result:', pointsResult);
+            logger.debug('🔥 [DEBUG] Points result:', pointsResult);
 
             // Process mentions in the comment - also include the original comment author if replying
             let mentionedNames = parseMentions(newComment);
@@ -1325,146 +1307,7 @@ export function ThreadViewPage({ threadId, onBack, onViewProfile, onSidebarDataC
 
 
 
-            {showExploreModal && (
-                <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                    <div className="bg-zinc-900 rounded-2xl border border-zinc-800 w-full max-w-2xl h-[85vh] flex flex-col overflow-hidden">
-                        {/* Modal Header */}
-                        <div className="flex items-center justify-between p-5 border-b border-zinc-800 flex-shrink-0">
-                            <h2 className="text-xl font-semibold text-white flex items-center gap-2">
-                                <ShoppingBag className="w-5 h-5 text-purple-400" />
-                                Explore Products
-                            </h2>
-                            <button
-                                onClick={() => {
-                                    setShowExploreModal(false);
-                                    setExploreSearch('');
-                                }}
-                                className="p-2 rounded-lg hover:bg-zinc-800 text-gray-400 hover:text-white transition-colors"
-                            >
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
 
-                        {/* Search Bar */}
-                        <div className="px-5 py-3 border-b border-zinc-800 flex-shrink-0">
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    value={exploreSearch}
-                                    onChange={(e) => setExploreSearch(e.target.value)}
-                                    placeholder="Search products..."
-                                    className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-4 py-2.5 pl-10 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 transition-colors"
-                                />
-                                <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                            </div>
-                        </div>
-
-                        {/* Scrollable Content */}
-                        <div className="flex-1 overflow-y-auto p-5">
-                            {loadingExplore ? (
-                                <div className="flex items-center justify-center py-12">
-                                    <Loader2 className="w-8 h-8 animate-spin text-purple-400" />
-                                </div>
-                            ) : exploreProducts.filter(p =>
-                                exploreSearch === '' ||
-                                p.name.toLowerCase().includes(exploreSearch.toLowerCase()) ||
-                                p.description?.toLowerCase().includes(exploreSearch.toLowerCase())
-                            ).length === 0 ? (
-                                <div className="text-center py-12">
-                                    <ShoppingBag className="w-12 h-12 mx-auto mb-3 text-gray-600" />
-                                    <p className="text-gray-400">No products found</p>
-                                    <p className="text-sm text-gray-500 mt-1">Try a different search term</p>
-                                </div>
-                            ) : (
-                                <div className="space-y-3">
-                                    {exploreProducts.filter(p =>
-                                        exploreSearch === '' ||
-                                        p.name.toLowerCase().includes(exploreSearch.toLowerCase()) ||
-                                        p.description?.toLowerCase().includes(exploreSearch.toLowerCase())
-                                    ).map((product) => (
-                                        <div
-                                            key={product.id}
-                                            className="bg-zinc-800/50 rounded-xl border border-zinc-700 p-4 hover:border-zinc-600 transition-colors cursor-pointer"
-                                            onClick={() => {
-                                                trackEvent(product.id, 'click', {
-                                                    source: 'room_chat',
-                                                    recommendationReason: `Matched hashtags: ${product.matchedTags.join(', ')}`,
-                                                });
-                                                if (product.demo_url) {
-                                                    window.open(product.demo_url, '_blank');
-                                                }
-                                            }}
-                                        >
-                                            <div className="flex gap-4">
-                                                {/* Thumbnail */}
-                                                <div className="w-20 h-20 rounded-lg bg-zinc-700 flex-shrink-0 overflow-hidden">
-                                                    {product.thumbnail_url ? (
-                                                        <img
-                                                            src={product.thumbnail_url}
-                                                            alt={product.name}
-                                                            className="w-full h-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-full h-full flex items-center justify-center">
-                                                            <ShoppingBag className="w-8 h-8 text-gray-500" />
-                                                        </div>
-                                                    )}
-                                                </div>
-
-                                                {/* Content */}
-                                                <div className="flex-1 min-w-0">
-                                                    <div className="flex items-start justify-between gap-2">
-                                                        <h3 className="font-medium text-white truncate">{product.name}</h3>
-                                                        <span className={`px-2 py-0.5 rounded-full text-xs font-medium flex-shrink-0 ${product.price === 0
-                                                            ? 'bg-green-500/20 text-green-400'
-                                                            : 'bg-purple-500/20 text-purple-400'
-                                                            }`}>
-                                                            {formatPrice(product.price, product.currency)}
-                                                        </span>
-                                                    </div>
-                                                    <p className="text-sm text-gray-400 mt-1 line-clamp-2">
-                                                        {product.short_description || product.description?.slice(0, 100)}
-                                                    </p>
-
-                                                    {/* Matched Tags */}
-                                                    <div className="flex flex-wrap gap-1.5 mt-2">
-                                                        {product.matchedTags.slice(0, 4).map((tag) => (
-                                                            <span
-                                                                key={tag}
-                                                                className="px-2 py-0.5 rounded-full text-xs bg-cyan-500/20 text-cyan-400"
-                                                            >
-                                                                #{tag}
-                                                            </span>
-                                                        ))}
-                                                    </div>
-
-                                                    {/* Footer */}
-                                                    <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
-                                                        {product.average_rating > 0 && (
-                                                            <span className="flex items-center gap-1">
-                                                                <Star className="w-3 h-3 text-yellow-400 fill-yellow-400" />
-                                                                {product.average_rating.toFixed(1)}
-                                                            </span>
-                                                        )}
-                                                        <span>{product.category.replace(/_/g, ' ')}</span>
-                                                        {product.demo_url && (
-                                                            <span className="flex items-center gap-1 text-cyan-400">
-                                                                <ExternalLink className="w-3 h-3" />
-                                                                Try it
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )
-            }
 
             {/* Profile View Modal */}
             {

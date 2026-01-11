@@ -1,4 +1,5 @@
 /**
+import { logger } from '../lib/logger';
  * Session Tags Context
  * 
  * Shares tags detected during conversation with the string feed.
@@ -41,7 +42,7 @@ export function SessionTagsProvider({ children }: { children: ReactNode }) {
         setSessionTags(prev => {
             const unique = newTags.filter(t => !prev.includes(t));
             if (unique.length === 0) return prev;
-            console.log('[SessionTags] Adding tags:', unique);
+            logger.debug('[SessionTags] Adding tags:', unique);
             return [...prev, ...unique];
         });
     }, []);

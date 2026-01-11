@@ -1,26 +1,32 @@
 # Purpose
 
-A social platform with AI-powered "Purpose Rooms" for focused conversations, user profiles, connections, and a personal wall.
+A social platform with AI-powered event conversations that connect users through shared experiences and similarity-based matching.
+
+## Features
+
+- **Event Mode**: 3-persona AI chat sessions with automated user matching
+- **Social Feed**: Threads, Strings (shared insights), and @mentions  
+- **Profiles**: Wall posts, connections, and social networking
+- **Admin Portal**: Create and manage events with custom questionnaires
 
 ## Quick Start
 
 ```bash
 npm install
+cp .env.example .env.local  # Add your API keys
 npm run dev
 ```
 
 ## Documentation
 
-See **[MASTER_DOCUMENTATION.md](./MASTER_DOCUMENTATION.md)** for complete documentation including:
-
-- System architecture
-- User flow diagrams
-- Database schema & tables
-- Incomplete features / TODOs
+| Document | Description |
+|----------|-------------|
+| [CONTRIBUTING.md](./CONTRIBUTING.md) | Contributor guidelines, coding conventions, module guide |
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | User flow, component connections, data flow |
 
 ## Tech Stack
 
-- **Frontend:** React + TypeScript + Vite  
-- **Database/Auth:** Supabase  
-- **AI:** Google Gemini API
-
+- **Frontend**: React 18 + TypeScript + Vite
+- **Styling**: Tailwind CSS + Radix UI
+- **Database/Auth**: Supabase
+- **AI**: Google Gemini API

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { logger } from '../../lib/logger';
 import { MapPin, Users, ArrowLeft, UserPlus, Clock, Loader2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { getConnectionCount, sendConnectionRequest, removeConnection, getConnectionStatus } from '../../lib/connectionService';
@@ -50,7 +51,7 @@ export function ProfileVisitorView({ userId, onBack, currentUserId }: ProfileVis
     useEffect(() => {
         const fetchProfileData = async () => {
             setLoading(true);
-            console.log('ProfileVisitorView: Fetching profile for userId:', userId);
+            logger.debug('ProfileVisitorView: Fetching profile for userId:', userId);
 
             try {
                 // Fetch profile - use select('*') to get all available columns
@@ -60,7 +61,7 @@ export function ProfileVisitorView({ userId, onBack, currentUserId }: ProfileVis
                     .eq('id', userId)
                     .maybeSingle();
 
-                console.log('ProfileVisitorView: Profile fetch result:', { profileData, profileError });
+                logger.debug('ProfileVisitorView: Profile fetch result:', { profileData, profileError });
 
                 if (profileError) {
                     console.error('Profile fetch error:', profileError);
@@ -97,7 +98,7 @@ export function ProfileVisitorView({ userId, onBack, currentUserId }: ProfileVis
                     .limit(20);
 
                 if (postsError) {
-                    console.log('Wall posts fetch (may not exist):', postsError);
+                    logger.debug('Wall posts fetch (may not exist):', postsError);
                 }
                 setWallPosts(posts || []);
 
@@ -108,7 +109,7 @@ export function ProfileVisitorView({ userId, onBack, currentUserId }: ProfileVis
                 // Fetch connection status with current user
                 if (currentUserId && currentUserId !== userId) {
                     const status = await getConnectionStatus(userId);
-                    console.log('Connection status:', status);
+                    logger.debug('Connection status:', status);
                     setConnectionStatus(status.status);
                 }
             } catch (error) {

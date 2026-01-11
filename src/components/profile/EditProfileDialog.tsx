@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { logger } from '../../lib/logger';
 import { Camera, X, Loader2, Check } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -164,8 +165,8 @@ export function EditProfileDialog({
                 updateData.avatar_url = avatarPreview;
             }
 
-            console.log('📝 Updating profile with data:', updateData);
-            console.log('📝 User ID:', userId);
+            logger.debug('📝 Updating profile with data:', updateData);
+            logger.debug('📝 User ID:', userId);
 
             const { data, error } = await supabase
                 .from('profiles')
@@ -173,7 +174,7 @@ export function EditProfileDialog({
                 .eq('id', userId)
                 .select();
 
-            console.log('📝 Update result - data:', data, 'error:', error);
+            logger.debug('📝 Update result - data:', data, 'error:', error);
 
             if (error) {
                 console.error('📝 Profile update error:', error);

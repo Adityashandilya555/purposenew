@@ -12,7 +12,6 @@
 import { supabase } from './supabase';
 import { generateEmbedding } from './embeddingService';
 import { logger } from './logger';
-import { getPersonaName } from './personaConfigs';
 import { findOrCreateThreadForString } from './stringsService';
 
 /**
@@ -62,9 +61,9 @@ export async function createStringFromMoment(
     userEdits: StringMomentEdits = {}
 ): Promise<CreateStringResult> {
     try {
-        console.log('[stringMomentService] === CREATING STRING ===');
-        console.log('[stringMomentService] Tags from AI:', momentData.tags);
-        console.log('[stringMomentService] UserId:', userId);
+        logger.debug('[stringMomentService] === CREATING STRING ===');
+        logger.debug('[stringMomentService] Tags from AI:', momentData.tags);
+        logger.debug('[stringMomentService] UserId:', userId);
 
         // 1. Merge user edits with AI suggestions
         const title = userEdits.title || momentData.suggestedTitle;
@@ -172,7 +171,7 @@ export function buildStringMomentData(
 
     return {
         ownerPersonaId,
-        ownerPersonaName: getPersonaName(ownerPersonaId),
+        ownerPersonaName: 'AI Persona', // Persona names now come from DB events
         triggerQuote: stringMoment.triggerQuote || '',
         suggestedTitle: stringMoment.suggestedTitle || 'A moment of clarity',
         tags: stringMoment.tags || [],

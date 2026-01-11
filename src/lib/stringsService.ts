@@ -110,7 +110,7 @@ export async function createString(
             ]);
             logger.debug('Generated embedding and hashtags:', { hashtagsCount: hashtags.length });
         } catch (embeddingError) {
-            console.warn('Failed to generate embedding/hashtags, proceeding without:', embeddingError);
+            logger.warn('Failed to generate embedding/hashtags, proceeding without:', embeddingError);
         }
 
         // Find or create a thread for this string
@@ -131,7 +131,7 @@ export async function createString(
             .single();
 
         if (error) {
-            console.error('Error creating string:', error);
+            logger.error('Error creating string:', error);
             return { success: false, error: error.message };
         }
 
@@ -143,7 +143,7 @@ export async function createString(
         logger.debug('String created successfully:', data);
         return { success: true, data };
     } catch (error: any) {
-        console.error('Error creating string:', error);
+        logger.error('Error creating string:', error);
         return { success: false, error: error.message };
     }
 }
@@ -168,14 +168,14 @@ export async function fetchAllStrings(limit = 50): Promise<StringData[]> {
             .limit(limit);
 
         if (error) {
-            console.error('Error fetching strings:', error);
+            logger.error('Error fetching strings:', error);
             return [];
         }
 
         logger.debug('Fetched strings:', data);
         return data || [];
     } catch (error) {
-        console.error('Error fetching strings:', error);
+        logger.error('Error fetching strings:', error);
         return [];
     }
 }
@@ -199,13 +199,13 @@ export async function fetchUserStrings(userId: string, limit = 50): Promise<Stri
             .limit(limit);
 
         if (error) {
-            console.error('Error fetching user strings:', error);
+            logger.error('Error fetching user strings:', error);
             return [];
         }
 
         return data || [];
     } catch (error) {
-        console.error('Error fetching user strings:', error);
+        logger.error('Error fetching user strings:', error);
         return [];
     }
 }
@@ -221,13 +221,13 @@ export async function deleteString(stringId: string): Promise<{ success: boolean
             .eq('id', stringId);
 
         if (error) {
-            console.error('Error deleting string:', error);
+            logger.error('Error deleting string:', error);
             return { success: false, error: error.message };
         }
 
         return { success: true };
     } catch (error: any) {
-        console.error('Error deleting string:', error);
+        logger.error('Error deleting string:', error);
         return { success: false, error: error.message };
     }
 }
@@ -479,17 +479,17 @@ export async function findOrCreateThreadForString(
     userId: string
 ): Promise<string | null> {
     try {
-        console.log('[Clustering] Starting with:', { hashtags, userId, hasEmbedding: !!embedding });
+        logger.debug('[Clustering] Starting with:', { hashtags, userId, hasEmbedding: !!embedding });
 
         // Need at least 2 tags to enable clustering
         if (hashtags.length < 2 && !embedding) {
-            console.log('[Clustering] Less than 2 hashtags, skipping clustering');
+            logger.debug('[Clustering] Less than 2 hashtags, skipping clustering');
             return null;
         }
 
         // Step 1: Check if any existing thread has STRONG overlapping tags
         if (hashtags.length >= 2) {
-            console.log('[Clustering] Step 1: Checking existing threads for strong match...');
+            logger.debug('[Clustering] Step 1: Checking existing threads for strong match...');
 
             // Get all threads with any overlapping tags first
             const { data: candidateThreads, error: threadErr } = await supabase
@@ -498,7 +498,7 @@ export async function findOrCreateThreadForString(
                 .overlaps('primary_hashtags', hashtags)
                 .limit(10);
 
-            if (threadErr) console.error('[Clustering] Thread lookup error:', threadErr);
+            if (threadErr) logger.error('[Clustering] Thread lookup error:', threadErr);
 
             if (candidateThreads && candidateThreads.length > 0) {
                 // Find the thread with the BEST overlap (most matching tags)
@@ -519,16 +519,16 @@ export async function findOrCreateThreadForString(
                 }
 
                 if (bestMatch) {
-                    console.log('[Clustering] Found strongly matching thread:', bestMatch.id, 'with', bestMatch.overlapCount, 'overlapping tags');
+                    logger.debug('[Clustering] Found strongly matching thread:', bestMatch.id, 'with', bestMatch.overlapCount, 'overlapping tags');
                     return bestMatch.id;
                 }
             }
-            console.log('[Clustering] No existing thread with strong match');
+            logger.debug('[Clustering] No existing thread with strong match');
         }
 
         // Step 2: Find a standalone string (no thread) with STRONG overlapping tags from ANOTHER user
         if (hashtags.length >= 2) {
-            console.log('[Clustering] Step 2: Looking for matching standalone strings...');
+            logger.debug('[Clustering] Step 2: Looking for matching standalone strings...');
 
             // Get candidates with any overlap (also fetch embedding for later fallback)
             const { data: candidateStrings, error: stringErr } = await supabase
@@ -539,7 +539,7 @@ export async function findOrCreateThreadForString(
                 .overlaps('hashtags', hashtags)
                 .limit(20);
 
-            if (stringErr) console.error('[Clustering] String lookup error:', stringErr);
+            if (stringErr) logger.error('[Clustering] String lookup error:', stringErr);
 
             if (candidateStrings && candidateStrings.length > 0) {
                 // Find the best match with strong overlap
@@ -562,7 +562,7 @@ export async function findOrCreateThreadForString(
 
                 if (bestMatch) {
                     const match = bestMatch.string;
-                    console.log('[Clustering] Found strong match:', match.id, 'with', bestMatch.overlapCount, 'overlapping tags');
+                    logger.debug('[Clustering] Found strong match:', match.id, 'with', bestMatch.overlapCount, 'overlapping tags');
 
                     // Find the overlapping tags for thread title
                     const matchTags = match.hashtags || [];
@@ -584,11 +584,11 @@ export async function findOrCreateThreadForString(
                         .single();
 
                     if (threadError || !newThread) {
-                        console.error('[Clustering] Failed to create thread:', threadError);
+                        logger.error('[Clustering] Failed to create thread:', threadError);
                         return null;
                     }
 
-                    console.log('[Clustering] Thread created:', newThread.id);
+                    logger.debug('[Clustering] Thread created:', newThread.id);
 
                     // Link the other string to this new thread using RPC (bypasses RLS)
                     const { error: linkError } = await supabase.rpc('link_string_to_thread', {
@@ -597,7 +597,7 @@ export async function findOrCreateThreadForString(
                     });
 
                     if (linkError) {
-                        console.error('[Clustering] Failed to link matched string:', linkError);
+                        logger.error('[Clustering] Failed to link matched string:', linkError);
                     }
 
                     // Add both users to thread_memberships
@@ -606,7 +606,7 @@ export async function findOrCreateThreadForString(
                         { thread_room_id: newThread.id, user_id: userId, member_type: 'member' }
                     ], { onConflict: 'thread_room_id,user_id' });
 
-                    console.log('[Clustering] Thread setup complete:', newThread.id);
+                    logger.debug('[Clustering] Thread setup complete:', newThread.id);
                     return newThread.id;
                 }
             }
@@ -616,7 +616,7 @@ export async function findOrCreateThreadForString(
         // This catches semantically related strings with different tags (e.g., body-image topics)
         // Cost: $0 - uses pre-computed embeddings
         if (embedding && embedding.length > 0) {
-            console.log('[Clustering] Step 3: Trying embedding similarity fallback...');
+            logger.debug('[Clustering] Step 3: Trying embedding similarity fallback...');
 
             // Get strings with embeddings from other users that aren't in threads yet
             const { data: candidateStrings, error: embeddingErr } = await supabase
@@ -627,7 +627,7 @@ export async function findOrCreateThreadForString(
                 .not('embedding', 'is', null)
                 .limit(50);
 
-            if (embeddingErr) console.error('[Clustering] Embedding lookup error:', embeddingErr);
+            if (embeddingErr) logger.error('[Clustering] Embedding lookup error:', embeddingErr);
 
             if (candidateStrings && candidateStrings.length > 0) {
                 let bestMatch: { string: typeof candidateStrings[0]; similarity: number } | null = null;
@@ -646,7 +646,7 @@ export async function findOrCreateThreadForString(
 
                 if (bestMatch) {
                     const match = bestMatch.string;
-                    console.log('[Clustering] Found semantically similar string:', match.id, 'similarity:', bestMatch.similarity.toFixed(3));
+                    logger.debug('[Clustering] Found semantically similar string:', match.id, 'similarity:', bestMatch.similarity.toFixed(3));
 
                     // Use combined tags for the thread
                     const matchTags = match.hashtags || [];
@@ -669,11 +669,11 @@ export async function findOrCreateThreadForString(
                         .single();
 
                     if (threadError || !newThread) {
-                        console.error('[Clustering] Failed to create thread:', threadError);
+                        logger.error('[Clustering] Failed to create thread:', threadError);
                         return null;
                     }
 
-                    console.log('[Clustering] Thread created via embedding:', newThread.id);
+                    logger.debug('[Clustering] Thread created via embedding:', newThread.id);
 
                     // Link the matched string to this new thread using RPC (bypasses RLS)
                     const { error: linkError } = await supabase.rpc('link_string_to_thread', {
@@ -682,7 +682,7 @@ export async function findOrCreateThreadForString(
                     });
 
                     if (linkError) {
-                        console.error('[Clustering] Failed to link matched string:', linkError);
+                        logger.error('[Clustering] Failed to link matched string:', linkError);
                     }
 
                     await supabase.from('thread_memberships').upsert([
@@ -690,18 +690,18 @@ export async function findOrCreateThreadForString(
                         { thread_room_id: newThread.id, user_id: userId, member_type: 'member' }
                     ], { onConflict: 'thread_room_id,user_id' });
 
-                    console.log('[Clustering] Thread setup complete:', newThread.id);
+                    logger.debug('[Clustering] Thread setup complete:', newThread.id);
                     return newThread.id;
                 }
             }
-            console.log('[Clustering] No embedding matches found above threshold', EMBEDDING_SIMILARITY_THRESHOLD);
+            logger.debug('[Clustering] No embedding matches found above threshold', EMBEDDING_SIMILARITY_THRESHOLD);
         }
 
-        console.log('[Clustering] No match found, string stays standalone');
+        logger.debug('[Clustering] No match found, string stays standalone');
         return null;
 
     } catch (error) {
-        console.error('[Clustering] Error:', error);
+        logger.error('[Clustering] Error:', error);
         return null;
     }
 }

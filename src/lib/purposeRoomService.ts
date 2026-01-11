@@ -34,14 +34,6 @@ export async function saveRoom(roomId: string, userId: string): Promise<boolean>
  * - Clear session storage for fresh greeting on next login
  */
 export async function logoutCleanup(userId: string): Promise<void> {
-    // Clear session storage for greeting state
-    try {
-        sessionStorage.removeItem('purpose_gatekeeper_greeted');
-        sessionStorage.removeItem('purpose_gatekeeper_greeting');
-    } catch (e) {
-        console.warn('Could not clear session storage:', e);
-    }
-
     // Note: Persona unlocks are now per-session via chat_sessions.unlocked_personas
     // Clearing the session handles this automatically - no separate table needed
 

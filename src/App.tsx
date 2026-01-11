@@ -1,5 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from 'react';
-import { Users, MessageCircle, Share2, Bookmark, TrendingUp, Search, Home, LogOut, Loader2, ShoppingBag, Star, Plus } from 'lucide-react';
+import { logger } from './lib/logger';
+import { Users, MessageCircle, Share2, Bookmark, TrendingUp, Search, Home, LogOut, Loader2, Star, Plus } from 'lucide-react';
 import { Input } from './components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -8,11 +9,7 @@ import SignIn from './components/auth/SignIn';
 import SignUp from './components/auth/SignUp';
 import { supabase } from './lib/supabase';
 import { toast } from 'sonner';
-// CreateRoomDialog removed - no longer creating rooms
-import { UnifiedChatInterface } from './components/rooms/UnifiedChatInterface';
-import { UnifiedPersonaSidebar } from './components/sidebar/UnifiedPersonaSidebar';
-// ChatInterface removed - now using UnifiedChatInterface
-import { roomStore, toRoomData } from './lib/roomStore';
+
 import { Feed } from './components/wall/Feed';
 import { ConnectionsFeed } from './components/wall/ConnectionsFeed';
 import { ProfilePictureUpload } from './components/wall/ProfilePictureUpload';
@@ -21,16 +18,20 @@ import { NotificationsDropdown } from './components/notifications';
 
 // Lazy-loaded heavy routes for code splitting
 const ProfileVisitorView = lazy(() => import('./components/profile/ProfileVisitorView').then(m => ({ default: m.ProfileVisitorView })));
-const MarketplacePage = lazy(() => import('./components/marketplace/MarketplacePage').then(m => ({ default: m.MarketplacePage })));
+
 import { logoutCleanup } from './lib/purposeRoomService';
-import { DEFAULT_ROOM_ID } from './lib/constants';
 import { StringsFeed, MentionsFeed } from './components/feed';
 import { ThreadRoomsList, ThreadSidebarData } from './components/threads';
 const ThreadViewPage = lazy(() => import('./components/threads/ThreadViewPage').then(m => ({ default: m.ThreadViewPage })));
-import { PERSONA_METADATA } from './lib/personaConfigs';
-// ensurePersonaRooms removed - no longer creating persona rooms
+// Legacy personaConfigs removed - personas now come from DB events
+// Admin Portal
+import EventsListPage from './components/admin/EventsListPage';
+const EventEditorPage = lazy(() => import('./components/admin/EventEditorPage'));
+// Event System
+import { getActiveEvent, getEventPersonas, StartupEvent, EventPersona } from './lib/eventService';
+import { EventChatInterface } from './components/events/EventChatInterface';
 
-type ViewMode = 'profile' | 'purpose' | 'feed' | 'marketplace' | 'profileVisitor';
+type ViewMode = 'profile' | 'purpose' | 'feed' | 'profileVisitor' | 'admin';
 type ProfileTab = 'threads' | 'wall' | 'connections';
 type FeedTab = 'threads' | 'strings';
 
@@ -124,6 +125,14 @@ function AuthenticatedApp() {
   const [loadingPersonas, setLoadingPersonas] = useState(true);
   // Thread sidebar data for left sidebar when viewing a thread
   const [threadSidebarData, setThreadSidebarData] = useState<ThreadSidebarData | null>(null);
+  // Admin: which event is being edited
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  // Event mode state
+  const [activeEvent, setActiveEvent] = useState<StartupEvent | null>(null);
+  const [eventPersonas, setEventPersonas] = useState<EventPersona[]>([]);
+  const [eventMode, setEventMode] = useState(false);
+  // Post-event custom room navigation
+  const [initialCustomRoomId, setInitialCustomRoomId] = useState<string | null>(null);
 
   // Fetch user profile on mount (personas are now managed per-session in useUnifiedChat)
   // No longer fetching from user_unlocked_personas table
@@ -146,6 +155,25 @@ function AuthenticatedApp() {
 
     // Mark loading complete (personas are managed per-session now)
     setLoadingPersonas(false);
+
+    // Check for active event
+    const checkActiveEvent = async () => {
+      const event = await getActiveEvent();
+      if (event && !cancelled) {
+        setActiveEvent(event);
+        const personas = await getEventPersonas(event.id);
+        if (!cancelled) {
+          setEventPersonas(personas);
+          setEventMode(true);
+        }
+      } else if (!cancelled) {
+        // No event found - clear the state
+        setActiveEvent(null);
+        setEventPersonas([]);
+        setEventMode(false);
+      }
+    };
+    checkActiveEvent();
 
     return () => { cancelled = true; };
   }, [user]);
@@ -309,64 +337,91 @@ function AuthenticatedApp() {
                   )}
                 </div>
 
-                {/* Top Agents */}
-                <div className="bg-zinc-900/50 rounded-xl border border-zinc-800 p-4">
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-6 h-6 rounded-full bg-gradient-to-br from-purple-400 to-pink-500 flex items-center justify-center">
-                      <span className="text-xs">🤖</span>
-                    </div>
-                    <span className="text-sm font-semibold text-white">Top Agents</span>
-                  </div>
-                  {threadSidebarData.loadingAgents ? (
-                    <div className="flex items-center justify-center py-4">
-                      <Loader2 className="w-5 h-5 animate-spin text-purple-400" />
-                    </div>
-                  ) : threadSidebarData.topAgents.length > 0 ? (
-                    <div className="space-y-2">
-                      {threadSidebarData.topAgents.slice(0, 5).map((agent, index) => (
-                        <div
-                          key={agent.id}
-                          className="flex items-center gap-2 p-2 rounded-lg bg-zinc-800/30 hover:bg-zinc-800/50 cursor-pointer transition-colors"
-                          onClick={() => agent.demo_url && window.open(agent.demo_url, '_blank')}
-                        >
-                          <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${index === 0 ? 'bg-yellow-500/30 text-yellow-400' :
-                            index === 1 ? 'bg-gray-400/30 text-gray-300' :
-                              index === 2 ? 'bg-orange-700/30 text-orange-400' :
-                                'bg-zinc-700 text-gray-500'
-                            }`}>
-                            {index + 1}
-                          </div>
-                          <div className="w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 bg-gradient-to-br from-purple-500 to-pink-500">
-                            {agent.thumbnail_url ? (
-                              <img src={agent.thumbnail_url} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <span className="text-xs">🤖</span>
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <span className="text-sm text-white font-medium truncate block">{agent.name}</span>
-                            <span className="text-xs text-gray-400">{agent.category?.replace(/_/g, ' ')}</span>
-                          </div>
+
+              </div>
+            ) : eventMode && activeEvent ? (
+              /* Event Mode Sidebar - Enhanced styling */
+              <div className="space-y-5">
+                {/* Event Mode Header Card with Glassmorphism */}
+                <div className="relative overflow-hidden rounded-xl">
+                  {/* Gradient glow background */}
+                  <div className="absolute inset-0 bg-gradient-to-br from-purple-500/30 to-pink-500/30 blur-xl" />
+                  <div className="relative bg-black/40 backdrop-blur-xl border border-purple-500/30 rounded-xl p-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="relative">
+                        <div className="absolute inset-0 bg-purple-500 rounded-lg blur-md opacity-50" />
+                        <div className="relative w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
+                          <span className="text-lg">🎯</span>
                         </div>
-                      ))}
+                      </div>
+                      <span className="text-sm font-semibold text-purple-300 uppercase tracking-wider">Event Mode Active</span>
                     </div>
-                  ) : (
-                    <div className="text-center py-3 text-gray-500">
-                      <p className="text-xs">No agents found</p>
-                    </div>
-                  )}
+                    <h3 className="text-white font-semibold text-lg mb-1">{activeEvent.event_name}</h3>
+                    <p className="text-gray-400 text-sm">{activeEvent.event_theme}</p>
+                  </div>
                 </div>
+
+                {/* Event Personas List */}
+                {eventPersonas.length > 0 && (
+                  <div className="space-y-3">
+                    <span className="text-xs text-gray-500 uppercase tracking-wider flex items-center gap-2">
+                      <span className="w-1 h-4 bg-gradient-to-b from-purple-500 to-pink-500 rounded-full" />
+                      Event Personas
+                    </span>
+                    <div className="space-y-2">
+                      {eventPersonas.map((persona, index) => {
+                        const colors = [
+                          { gradient: 'from-pink-500 via-rose-500 to-red-500', glow: 'shadow-pink-500/20', border: 'border-pink-500/30' },
+                          { gradient: 'from-blue-500 via-cyan-500 to-teal-500', glow: 'shadow-cyan-500/20', border: 'border-cyan-500/30' },
+                          { gradient: 'from-emerald-500 via-green-500 to-teal-500', glow: 'shadow-emerald-500/20', border: 'border-emerald-500/30' }
+                        ];
+                        const colorConfig = colors[index] || colors[0];
+
+                        return (
+                          <div
+                            key={persona.id}
+                            className={`group relative p-3 rounded-xl bg-white/5 backdrop-blur-sm border ${colorConfig.border} transition-all hover:bg-white/10 hover:scale-[1.02] cursor-pointer`}
+                          >
+                            <div className="flex items-center gap-3">
+                              {/* Number Badge with Gradient */}
+                              <div className="relative">
+                                <div className={`absolute inset-0 bg-gradient-to-br ${colorConfig.gradient} rounded-lg blur-md opacity-0 group-hover:opacity-50 transition-opacity`} />
+                                <div className={`relative w-10 h-10 rounded-lg bg-gradient-to-br ${colorConfig.gradient} flex items-center justify-center text-white font-bold shadow-lg ${colorConfig.glow} transition-transform group-hover:scale-110`}>
+                                  {persona.avatar_url ? (
+                                    <img src={persona.avatar_url} alt={persona.name} className="w-full h-full object-cover rounded-lg" />
+                                  ) : (
+                                    <span>{index + 1}</span>
+                                  )}
+                                </div>
+                              </div>
+                              {/* Persona Info */}
+                              <div className="flex-1 min-w-0">
+                                <span className="text-sm text-white font-medium block truncate">{persona.name}</span>
+                                <p className="text-xs text-gray-500 truncate">{persona.style_description}</p>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Exit Event Mode Button */}
+                <button
+                  onClick={() => setEventMode(false)}
+                  className="w-full text-xs text-gray-500 hover:text-gray-300 py-3 px-4 rounded-xl border border-white/5 hover:border-white/10 hover:bg-white/5 transition-all"
+                >
+                  Exit Event Mode
+                </button>
               </div>
             ) : (
-              /* Unified Persona Sidebar */
-              <UnifiedPersonaSidebar
-                activePersonaId={activePersonaId}
-                unlockedPersonas={unlockedPersonas}
-                isLoading={loadingPersonas}
-                onSwitchPersona={handleSwitchPersona}
-              />
+              /* No Event: Show waiting message */
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <div className="text-3xl mb-3">🎯</div>
+                <p className="text-gray-400 text-sm mb-2">No active event</p>
+                <p className="text-gray-500 text-xs">Personas appear here when an event is running</p>
+              </div>
             )}
           </div>
         </aside>
@@ -453,21 +508,76 @@ function AuthenticatedApp() {
 
           {viewMode === 'purpose' && (
             <div className="h-full">
-              <UnifiedChatInterface
-                onPersonaChange={(personaId) => setActivePersonaId(personaId)}
-                unlockedPersonas={unlockedPersonas}
-                onUnlockPersona={handleUnlockPersona}
-                onClearChat={() => {
-                  setUnlockedPersonas(['kai']);
-                  setActivePersonaId('kai');
-                }}
-                onViewString={(stringId) => {
-                  // Navigate to the Strings tab in Feed view
-                  setViewMode('feed');
-                  setFeedTab('strings');
-                  // Note: Could also scroll to or highlight the specific string if needed
-                }}
-              />
+              {/* Event Mode: Show EventChatInterface when an event is active */}
+              {eventMode && activeEvent && activeEvent.status !== 'ended' && eventPersonas.length > 0 ? (
+                <EventChatInterface
+                  event={activeEvent}
+                  personas={eventPersonas}
+                  onComplete={(sessionId, extractedParams, assignedRoomId, threadRoomId, isSoloRoom) => {
+                    logger.debug('Event completed:', { sessionId, assignedRoomId, threadRoomId, isSoloRoom });
+                    // Don't auto-navigate - user will click "Join Room" button
+                  }}
+                  onJoinRoom={(threadRoomId, customRoomId) => {
+                    logger.debug('Joining room:', { threadRoomId, customRoomId });
+                    // Navigate to thread and set the custom room to highlight
+                    setViewMode('feed');
+                    setSelectedThread(threadRoomId);
+                    setInitialCustomRoomId(customRoomId);
+                    // Exit event mode after joining
+                    setEventMode(false);
+                  }}
+                />
+              ) : eventMode && activeEvent && activeEvent.status === 'ended' ? (
+                /* Event Ended: Show View Thread option */
+                <div className="flex flex-col items-center justify-center h-full p-8">
+                  <div className="bg-slate-800/50 border border-orange-500/30 rounded-2xl p-8 max-w-md text-center">
+                    <div className="text-4xl mb-4">🏁</div>
+                    <h2 className="text-xl font-semibold text-white mb-2">Event Has Ended</h2>
+                    <p className="text-gray-400 mb-2">
+                      <span className="text-orange-400 font-medium">{activeEvent.event_name}</span>
+                    </p>
+                    <p className="text-gray-400 mb-6">
+                      This event has concluded. {activeEvent.thread_room_id ? 'You can still view the discussions from this event.' : 'Check back for future events!'}
+                    </p>
+                    {activeEvent.thread_room_id ? (
+                      <button
+                        onClick={() => {
+                          // Navigate to the thread room
+                          setViewMode('feed');
+                          // Could add navigation to specific thread room here
+                        }}
+                        className="px-6 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors"
+                      >
+                        View Thread Discussions
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setViewMode('feed')}
+                        className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"
+                      >
+                        Browse Threads
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                /* No Active Event: Show waiting message */
+                <div className="flex flex-col items-center justify-center h-full p-8">
+                  <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8 max-w-md text-center">
+                    <div className="text-4xl mb-4">🎯</div>
+                    <h2 className="text-xl font-semibold text-white mb-2">No Active Event</h2>
+                    <p className="text-gray-400 mb-6">
+                      There's no event running right now. Check back soon or contact the admin to start an event.
+                    </p>
+                    <button
+                      onClick={() => setViewMode('feed')}
+                      className="px-6 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors"
+                    >
+                      Browse Threads
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -478,7 +588,11 @@ function AuthenticatedApp() {
                 <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
                   <ThreadViewPage
                     threadId={selectedThread}
-                    onBack={() => setSelectedThread(null)}
+                    initialCustomRoomId={initialCustomRoomId}
+                    onBack={() => {
+                      setSelectedThread(null);
+                      setInitialCustomRoomId(null);
+                    }}
                     onViewProfile={(userId) => {
                       setViewingProfileUserId(userId);
                       setViewMode('profileVisitor');
@@ -532,11 +646,7 @@ function AuthenticatedApp() {
             </div>
           )}
 
-          {viewMode === 'marketplace' && (
-            <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
-              <MarketplacePage onClose={() => setViewMode('profile')} />
-            </Suspense>
-          )}
+
 
           {viewMode === 'profileVisitor' && viewingProfileUserId && (
             <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
@@ -548,6 +658,22 @@ function AuthenticatedApp() {
                   setViewMode('feed');
                 }}
               />
+            </Suspense>
+          )}
+
+          {viewMode === 'admin' && (
+            <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
+              {editingEventId ? (
+                <EventEditorPage
+                  eventId={editingEventId}
+                  onBack={() => setEditingEventId(null)}
+                />
+              ) : (
+                <EventsListPage
+                  onBack={() => setViewMode('profile')}
+                  onEditEvent={(id) => setEditingEventId(id)}
+                />
+              )}
             </Suspense>
           )}
         </main>
@@ -572,16 +698,7 @@ function AuthenticatedApp() {
                 <Home className="w-5 h-5" />
                 <span>Feed</span>
               </button>
-              <button
-                onClick={() => setViewMode('marketplace')}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl transition-all font-medium ${viewMode === 'marketplace'
-                  ? 'bg-gradient-to-r from-orange-400 to-orange-500 text-gray-900 shadow-lg shadow-orange-400/40'
-                  : 'text-gray-400 hover:text-white hover:bg-white/5'
-                  }`}
-              >
-                <ShoppingBag className="w-5 h-5" />
-                <span>Market</span>
-              </button>
+
               <button
                 onClick={() => setViewMode('profile')}
                 className={`px-6 py-2.5 rounded-xl transition-all font-medium ${viewMode === 'profile'
@@ -599,6 +716,15 @@ function AuthenticatedApp() {
                   }`}
               >
                 Purpose
+              </button>
+              <button
+                onClick={() => { setEditingEventId(null); setViewMode('admin'); }}
+                className={`px-6 py-2.5 rounded-xl transition-all font-medium ${viewMode === 'admin'
+                  ? 'bg-gradient-to-r from-purple-400 to-purple-500 text-gray-900 shadow-lg shadow-purple-400/40'
+                  : 'text-gray-400 hover:text-white hover:bg-white/5'
+                  }`}
+              >
+                Admin
               </button>
             </div>
           </div>

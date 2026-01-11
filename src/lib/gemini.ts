@@ -111,3 +111,88 @@ Return ONLY valid JSON, no markdown code blocks.`;
   }
 }
 
+/**
+ * Generate a polarized AI summary for an event thread.
+ * Unlike generateThreadSummary, this creates the initial "AI Take" from event data.
+ */
+export async function generateEventThreadSummary(
+  eventName: string,
+  eventTheme: string,
+  questionnaires: string[]
+): Promise<ThreadSummaryResponse> {
+  if (!genAI) throw new Error('AI not configured: missing VITE_GEMINI_API_KEY');
+  const model = genAI.getGenerativeModel({ model: MODELS.FLASH });
+
+  const questionnaireText = questionnaires.map((q, i) => `${i + 1}. ${q}`).join('\n');
+
+  const prompt = `You are an AI provocateur creating the opening statement for a discussion event.
+
+**Event:** ${eventName}
+**Theme:** ${eventTheme}
+**Key Questions Being Explored:**
+${questionnaireText}
+
+Your job is to create a POLARIZING take that will spark discussion. Take a strong stance on the topic, then identify where human perspectives will differ.
+
+Generate a structured analysis in JSON format:
+
+{
+  "overallTheme": "A bold, slightly controversial 1-2 sentence take on this topic. Take a stance that some will agree with and others will push back on.",
+  "keyInsights": [
+    "A provocative observation about this topic",
+    "A counterintuitive point that challenges conventional wisdom"
+  ],
+  "disagreements": [
+    "Where people typically split on this issue",
+    "A fundamental tension in how people experience this"
+  ],
+  "unresolvedTensions": [
+    "A question where lived experience matters more than theory",
+    "Something that only real human stories can illuminate"
+  ],
+  "discussionPrompts": [
+    "A question that invites personal, vulnerable sharing",
+    "A question that challenges people to reconsider their assumptions"
+  ],
+  "engagementLevel": "hot"
+}
+
+Guidelines:
+- Be BOLD. This is meant to provoke thought, not be neutral.
+- Make people want to share their own experience
+- Keep each array to 2-3 items max
+- Make prompts feel like invitations to share, not interrogations
+
+Return ONLY valid JSON, no markdown code blocks.`;
+
+  try {
+    const result = await model.generateContent(prompt);
+    const response = result.response.text().trim();
+
+    const cleanJson = response.replace(/```json\n?|\n?```/g, '').trim();
+    const parsed = JSON.parse(cleanJson) as ThreadSummaryResponse;
+
+    return parsed;
+  } catch (error) {
+    console.error('Error generating event thread summary:', error);
+    // Return fallback
+    return {
+      overallTheme: `Let's explore "${eventName}" together. ${eventTheme}`,
+      keyInsights: [
+        'This is a topic where personal experience matters deeply',
+        'Each person brings a unique perspective worth hearing'
+      ],
+      disagreements: [
+        'People often have fundamentally different experiences with this'
+      ],
+      unresolvedTensions: [
+        'What does this really mean for you personally?'
+      ],
+      discussionPrompts: [
+        'What has been your journey with this topic?',
+        'What would you want others to understand about your experience?'
+      ],
+      engagementLevel: 'thinking'
+    };
+  }
+}

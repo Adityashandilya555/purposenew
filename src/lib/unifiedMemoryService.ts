@@ -344,3 +344,82 @@ IMPORTANT: The above is the user's complete journey. Use this to understand thei
 
     return context;
 }
+
+// ============================================================================
+// EVENT SESSION MEMORY (for 3-persona handoffs)
+// ============================================================================
+
+/**
+ * Fetch event session context for handoffs between personas
+ */
+export async function fetchEventSessionContext(
+    sessionId: string,
+    upToPersonaOrder: number
+): Promise<MemoryContext[]> {
+    try {
+        const { data, error } = await supabase
+            .from('event_session_messages')
+            .select('*')
+            .eq('session_id', sessionId)
+            .lte('persona_order', upToPersonaOrder)
+            .order('created_at', { ascending: true });
+
+        if (error) {
+            console.error('Error fetching event session context:', error);
+            return [];
+        }
+
+        return (data || []).map(msg => ({
+            sessionId: msg.session_id,
+            sessionTitle: `Persona ${msg.persona_order}`,
+            personaId: `event_persona_${msg.persona_order}`,
+            personaName: `Persona ${msg.persona_order}`,
+            role: msg.role as 'user' | 'assistant',
+            content: msg.content,
+            createdAt: new Date(msg.created_at)
+        }));
+    } catch (error) {
+        console.error('Error in fetchEventSessionContext:', error);
+        return [];
+    }
+}
+
+/**
+ * Build handoff context for next persona in event flow
+ */
+export function buildEventHandoffContext(
+    messages: MemoryContext[],
+    currentPersonaName: string,
+    nextPersonaName: string,
+    extractedParams: Record<string, any>
+): string {
+    let context = `## HANDOFF FROM ${currentPersonaName}
+
+${currentPersonaName} learned the following about the user:
+`;
+
+    if (Object.keys(extractedParams).length > 0) {
+        Object.entries(extractedParams).forEach(([key, value]) => {
+            context += `- ${key.replace(/_/g, ' ')}: ${value}\n`;
+        });
+    } else {
+        context += '(Nothing explicitly extracted yet)\n';
+    }
+
+    context += `
+### Conversation so far:
+`;
+
+    messages.forEach(m => {
+        const roleLabel = m.role === 'user' ? 'User' : m.personaName || 'Persona';
+        const snippet = m.content.slice(0, 200) + (m.content.length > 200 ? '...' : '');
+        context += `${roleLabel}: "${snippet}"\n`;
+    });
+
+    context += `
+---
+Now continue as ${nextPersonaName}. Acknowledge what ${currentPersonaName} discovered, then focus on YOUR objectives. Make the transition feel natural, like you were listening in.
+`;
+
+    return context;
+}
