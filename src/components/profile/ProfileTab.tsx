@@ -1,13 +1,13 @@
 /**
  * ProfileTab.tsx
  * 
- * Main profile view component for the Social Card shell.
- * Features hero image, glassmorphism info card, and edit sheet.
+ * Full-bleed profile view for the Social Card shell.
+ * Image fills entire screen, glass info panel anchored to bottom.
  * Fits INSIDE the existing SocialCardLayout content area.
  */
 
-import { useState, useRef, useEffect } from 'react';
-import { Pencil, Share2, Camera, Loader2 } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Pencil, Share2, Camera, Loader2, Settings } from 'lucide-react';
 import { User } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
 import { compressImage, uploadImage, isImageFile, validateImageSize } from '../../lib/imageUtils';
@@ -33,9 +33,9 @@ interface ProfileTabProps {
 
 // Pill color variants
 const PILL_COLORS = [
-    'bg-[#2aabee]/20 border-[#2aabee]/35 text-white',      // Cyan
-    'bg-purple-500/20 border-purple-500/35 text-white',    // Purple (alt)
-    'bg-green-500/20 border-green-500/35 text-white',      // Green
+    'bg-[#2aabee]/20 border-[#2aabee]/35',      // Cyan
+    'bg-purple-500/20 border-purple-500/35',    // Purple
+    'bg-green-500/20 border-green-500/35',      // Green
 ];
 
 export function ProfileTab({ user, userProfile, onProfileUpdate }: ProfileTabProps) {
@@ -84,8 +84,8 @@ export function ProfileTab({ user, userProfile, onProfileUpdate }: ProfileTabPro
         }
     };
 
-    // Handle image upload from hero
-    const handleHeroClick = () => {
+    // Handle image upload
+    const handleImageClick = () => {
         if (!uploading) {
             HapticFeedback.impact('light');
             fileInputRef.current?.click();
@@ -110,7 +110,7 @@ export function ProfileTab({ user, userProfile, onProfileUpdate }: ProfileTabPro
             setUploading(true);
             HapticFeedback.impact('medium');
 
-            const compressedFile = await compressImage(file, 800, 800, 0.85);
+            const compressedFile = await compressImage(file, 1200, 1600, 0.85);
             const timestamp = Date.now();
             const filePath = `${user.id}/${timestamp}.jpg`;
             const newAvatarUrl = await uploadImage(compressedFile, 'avatars', filePath);
@@ -163,17 +163,14 @@ export function ProfileTab({ user, userProfile, onProfileUpdate }: ProfileTabPro
 
     // Image upload from EditSheet
     const handleImageUpload = async (file: File): Promise<string> => {
-        const compressedFile = await compressImage(file, 800, 800, 0.85);
+        const compressedFile = await compressImage(file, 1200, 1600, 0.85);
         const timestamp = Date.now();
         const filePath = `${user.id}/${timestamp}.jpg`;
         return await uploadImage(compressedFile, 'avatars', filePath);
     };
 
     return (
-        <div
-            className="relative flex flex-col h-full overflow-y-auto bg-gradient-to-b from-[#020617] to-[#0b1220]"
-            style={{ textRendering: 'optimizeLegibility' }}
-        >
+        <div className="relative w-full h-full overflow-hidden">
             {/* Hidden file input */}
             <input
                 ref={fileInputRef}
@@ -183,70 +180,56 @@ export function ProfileTab({ user, userProfile, onProfileUpdate }: ProfileTabPro
                 className="hidden"
             />
 
-            {/* Hero Section */}
-            <section className="h-[360px] pt-6 flex justify-center px-4">
-                <div
-                    className="w-full h-full rounded-[36px] overflow-hidden relative cursor-pointer
-                     shadow-[0_30px_90px_rgba(0,0,0,0.85)] group"
-                    onClick={handleHeroClick}
-                >
-                    {/* Image */}
-                    {avatarUrl ? (
-                        <img
-                            src={avatarUrl}
-                            alt={displayName}
-                            className="w-full h-full object-cover"
-                        />
-                    ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-slate-700 to-slate-900 flex flex-col items-center justify-center gap-3">
-                            <Camera className="w-12 h-12 text-slate-500" />
-                            <span className="text-slate-500">Tap to add photo</span>
-                        </div>
-                    )}
-
-                    {/* Gradient overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-black/85" />
-
-                    {/* Upload overlay */}
-                    {avatarUrl && (
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity flex items-center justify-center">
-                            {uploading ? (
-                                <Loader2 className="w-10 h-10 animate-spin text-white" />
-                            ) : (
-                                <Camera className="w-10 h-10 text-white" />
-                            )}
-                        </div>
-                    )}
-
-                    {/* Loading overlay */}
-                    {uploading && (
-                        <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                            <Loader2 className="w-10 h-10 animate-spin text-[#2aabee]" />
-                        </div>
-                    )}
-                </div>
-            </section>
-
-            {/* Profile Info Card - Glass effect */}
+            {/* LAYER 1: Full-bleed Background Image */}
             <div
-                className="relative -mt-[90px] mx-[18px] p-[18px] pb-5 rounded-[28px]
-                   bg-gradient-to-b from-white/10 to-white/[0.04]
-                   backdrop-blur-xl
-                   shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12),0_25px_60px_rgba(0,0,0,0.65)]"
+                className="absolute inset-0 z-0 cursor-pointer"
+                onClick={handleImageClick}
             >
-                {/* Name */}
-                <h1 className="text-[26px] font-extrabold text-white">{displayName}</h1>
+                {avatarUrl ? (
+                    <img
+                        src={avatarUrl}
+                        alt={displayName}
+                        className="w-full h-full object-cover"
+                    />
+                ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-black flex flex-col items-center justify-center gap-4">
+                        <Camera className="w-16 h-16 text-slate-600" />
+                        <span className="text-slate-500 text-lg">Tap to add photo</span>
+                    </div>
+                )}
 
-                {/* Meta - Year */}
-                <p className="text-sm text-white/80 mt-1">{year} · Student</p>
+                {/* Upload loading overlay */}
+                {uploading && (
+                    <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                        <Loader2 className="w-12 h-12 animate-spin text-[#2aabee]" />
+                    </div>
+                )}
+            </div>
+
+            {/* LAYER 2: Bottom Gradient Overlay for readability */}
+            <div className="absolute inset-0 z-[5] pointer-events-none
+                      bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+
+            {/* LAYER 3: Glass Info Panel - Anchored to bottom */}
+            <div
+                className="absolute bottom-0 left-0 right-0 z-10 
+                   pt-20 pb-24 px-6"
+                style={{ textRendering: 'optimizeLegibility' }}
+            >
+                {/* Name & Meta */}
+                <h1 className="text-3xl font-extrabold text-white drop-shadow-lg">
+                    {displayName}
+                </h1>
+                <p className="text-base text-white/70 mt-1">{year} · Student</p>
 
                 {/* Trait Pills */}
                 {traits.length > 0 && (
-                    <div className="flex flex-wrap gap-2.5 mt-3.5">
+                    <div className="flex flex-wrap gap-2 mt-4">
                         {traits.map((trait, index) => (
                             <span
                                 key={trait}
-                                className={`px-3.5 py-2 rounded-full text-[13px] font-semibold border
+                                className={`px-3.5 py-1.5 rounded-full text-sm font-medium 
+                           text-white border backdrop-blur-sm
                            ${PILL_COLORS[index % PILL_COLORS.length]}`}
                             >
                                 {trait}
@@ -256,42 +239,54 @@ export function ProfileTab({ user, userProfile, onProfileUpdate }: ProfileTabPro
                 )}
 
                 {/* About */}
-                <p className="mt-4 text-sm text-gray-400 leading-relaxed">{bio}</p>
+                <p className="mt-4 text-sm text-white/60 leading-relaxed line-clamp-3">
+                    {bio}
+                </p>
 
-                {/* Action FABs */}
-                <div className="flex justify-center gap-5 mt-[18px]">
+                {/* Action Buttons Row */}
+                <div className="flex items-center justify-center gap-4 mt-6">
                     {/* Edit Button */}
                     <button
                         onClick={handleEditOpen}
-                        className="w-[60px] h-[60px] rounded-full 
-                       bg-[#111827] text-white
-                       shadow-[0_18px_45px_rgba(0,0,0,0.7)]
+                        className="w-14 h-14 rounded-full 
+                       bg-white/10 backdrop-blur-md border border-white/20
+                       text-white
                        flex items-center justify-center
-                       active:scale-95 hover:-translate-y-1 hover:scale-105
-                       transition-transform duration-200"
+                       active:scale-95 transition-transform"
                     >
-                        <Pencil className="w-[26px] h-[26px]" />
+                        <Pencil className="w-6 h-6" />
                     </button>
 
                     {/* Share Button (Primary) */}
                     <button
                         onClick={handleShare}
-                        className="w-[60px] h-[60px] rounded-full 
+                        className="w-16 h-16 rounded-full 
                        bg-[#2aabee] text-white
-                       shadow-[0_18px_45px_rgba(42,171,238,0.45)]
+                       shadow-[0_8px_30px_rgba(42,171,238,0.4)]
                        flex items-center justify-center
-                       active:scale-95 hover:-translate-y-1 hover:scale-105
-                       transition-transform duration-200"
+                       active:scale-95 transition-transform"
                     >
-                        <Share2 className="w-[26px] h-[26px]" />
+                        <Share2 className="w-7 h-7" />
+                    </button>
+
+                    {/* Settings Button */}
+                    <button
+                        onClick={() => {
+                            HapticFeedback.impact('light');
+                            toast.info('Settings coming soon');
+                        }}
+                        className="w-14 h-14 rounded-full 
+                       bg-white/10 backdrop-blur-md border border-white/20
+                       text-white
+                       flex items-center justify-center
+                       active:scale-95 transition-transform"
+                    >
+                        <Settings className="w-6 h-6" />
                     </button>
                 </div>
             </div>
 
-            {/* Spacer for bottom nav */}
-            <div className="h-24" />
-
-            {/* Edit Sheet */}
+            {/* Edit Sheet - Slides over entire full-screen view */}
             <EditSheet
                 isOpen={isEditing}
                 onClose={() => setIsEditing(false)}
