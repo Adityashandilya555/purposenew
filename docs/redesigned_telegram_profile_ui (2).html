@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Telegram Mini App – Clean Profile Card</title>
+
+  <style>
+    :root{
+      --accent:#2aabee;
+      --text:#0f172a;
+      --muted:#6b7280;
+      --border:#e5e7eb;
+      --bg:#f3f4f6;
+    }
+
+    *{box-sizing:border-box;margin:0;padding:0}
+
+    body{
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+
+    /* APP FRAME */
+    .app{
+      width:390px;
+      height:844px;
+      border-radius:44px;
+      background:var(--bg);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+    }
+
+    /* MAIN CARD */
+    .card{
+      width:100%;
+      height:100%;
+      margin:16px;
+      border-radius:36px;
+      background:white;
+      border:1px solid var(--border);
+      box-shadow:0 30px 80px rgba(0,0,0,.12);
+      overflow:hidden;
+      display:flex;
+      flex-direction:column;
+    }
+
+    /* IMAGE (INSET, ROUNDED INSIDE CARD) */
+    .image{
+      flex:1.2;
+      padding:14px;
+      background:white;
+    }
+
+    .image img{
+      width:100%;
+      height:100%;
+      object-fit:cover;
+      border-radius:24px;
+      display:block;
+    }
+
+    /* CONTENT */
+    .content{
+      flex:1;
+      padding:24px;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+    }
+
+    .name{font-size:28px;font-weight:800}
+    .subtitle{margin-top:6px;font-size:15px;color:var(--muted)}
+
+    /* PILLS */
+    .pill-row{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+
+    .pill{
+      padding:8px 16px;
+      border-radius:999px;
+      font-size:13px;
+      font-weight:600;
+      border:1px solid var(--border);
+      background:#f9fafb;
+      cursor:pointer;
+      user-select:none;
+    }
+
+    .pill.active{background:var(--accent);color:white;border-color:var(--accent)}
+
+    .about-section{margin-top:10px}
+    .about-heading{font-size:14px;font-weight:700;margin-bottom:6px;color:#111827}
+    .about{font-size:15px;line-height:1.6;color:#374151}
+
+    /* ACTION PILLS */
+    .actions{display:flex;gap:12px;margin-top:20px}
+
+    .action-pill{
+      flex:1;
+      padding:12px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:white;
+      font-weight:600;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      cursor:pointer;
+    }
+
+    .action-pill.primary{background:var(--accent);color:white;border-color:var(--accent)}
+
+    /* EDIT SHEET */
+    .sheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end}
+    .sheet-backdrop.show{display:flex}
+
+    .sheet{width:100%;background:white;border-radius:28px 28px 0 0;padding:20px}
+    .sheet h2{font-size:18px;margin-bottom:16px}
+
+    .field{margin-bottom:16px}
+    .field label{font-size:12px;color:var(--muted);display:block;margin-bottom:8px}
+    .field input,.field textarea{width:100%;border:1px solid var(--border);border-radius:12px;padding:12px;font-family:inherit}
+
+    .save{margin-top:12px;width:100%;padding:14px;border:none;border-radius:16px;background:var(--accent);color:white;font-weight:700}
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <div class="card">
+
+    <div class="image">
+      <img id="profileImg" src="https://images.unsplash.com/photo-1517841905240-472988babdf9?w=1200" />
+    </div>
+
+    <div class="content">
+      <div>
+        <div class="name" id="nameText">Aditya Shandilya</div>
+        <div class="subtitle" id="yearText">1st Year · Student</div>
+
+        <!-- TRAIT PILLS (VIEW ONLY) -->
+        <div class="pill-row" id="traitPills">
+          <div class="pill active">Passionate</div>
+          <div class="pill active">Driven</div>
+          <div class="pill">Dynamic</div>
+        </div>
+
+        <div class="about-section">
+          <div class="about-heading">About Me</div>
+          <div class="about" id="aboutText">Focused on growth, creativity, and meaningful collaboration. Always exploring new ideas and building things that matter.</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="action-pill" onclick="openEdit()">Edit</button>
+        <button class="action-pill primary" id="shareBtn">Share</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- EDIT SHEET -->
+  <div class="sheet-backdrop" id="sheet">
+    <div class="sheet">
+      <h2>Edit Profile</h2>
+
+      <div class="field">
+        <label>Name</label>
+        <input id="nameInput" value="Aditya Shandilya" />
+      </div>
+
+      <div class="field">
+        <label>Year</label>
+        <div class="pill-row" id="editYearPills">
+          <div class="pill active">1st Year</div>
+          <div class="pill">2nd Year</div>
+          <div class="pill">3rd Year</div>
+          <div class="pill">4th Year</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Traits (select up to 3)</label>
+        <div class="pill-row" id="editTraitPills">
+          <div class="pill active">Passionate</div>
+          <div class="pill active">Driven</div>
+          <div class="pill">Dynamic</div>
+          <div class="pill">Creative</div>
+          <div class="pill">Analytical</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>About</label>
+        <textarea id="aboutInput" rows="3">Focused on growth, creativity, and meaningful collaboration.</textarea>
+      </div>
+
+      <div class="field">
+        <label>Profile Image</label>
+        <input type="file" id="imageInput" accept="image/*" />
+      </div>
+
+      <button class="save" onclick="saveProfile()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const sheet = document.getElementById('sheet');
+  const traitPills = document.getElementById('traitPills');
+  const editTraitPills = document.getElementById('editTraitPills');
+  const editYearPills = document.getElementById('editYearPills');
+
+  function openEdit(){ sheet.classList.add('show'); }
+  function closeEdit(){ sheet.classList.remove('show'); }
+
+  // YEAR SELECTION (single-select)
+  editYearPills.addEventListener('click', e => {
+    const pill = e.target.closest('.pill'); if(!pill) return;
+    editYearPills.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+    pill.classList.add('active');
+  });
+
+  // TRAIT SELECTION (max 3, auto-replace oldest)
+  editTraitPills.addEventListener('click', e => {
+    const pill = e.target.closest('.pill'); if(!pill) return;
+
+    const active = [...editTraitPills.querySelectorAll('.pill.active')];
+
+    if(pill.classList.contains('active')) return;
+
+    if(active.length >= 3){
+      active[0].classList.remove('active');
+    }
+
+    pill.classList.add('active');
+  });
+
+  function saveProfile(){
+    nameText.textContent = nameInput.value;
+    aboutText.textContent = aboutInput.value;
+
+    const year = editYearPills.querySelector('.pill.active').textContent;
+    yearText.textContent = `${year} · Student`;
+
+    traitPills.innerHTML = '';
+    editTraitPills.querySelectorAll('.pill.active').forEach(p => {
+      traitPills.appendChild(p.cloneNode(true));
+    });
+
+    closeEdit();
+  }
+
+  // IMAGE UPLOAD
+  imageInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => profileImg.src = reader.result;
+    reader.readAsDataURL(file);
+  });
+
+  // SHARE
+  document.getElementById('shareBtn').addEventListener('click', async () => {
+    const url = window.location.href;
+    if(window.Telegram?.WebApp){
+      Telegram.WebApp.shareUrl(url,'Check out my profile');
+    } else if(navigator.share){
+      try{ await navigator.share({ title:'My Profile', url }); } catch(e){}
+    }
+  });
+</script>
+
+</body>
+</html>

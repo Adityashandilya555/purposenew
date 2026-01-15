@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { Feed } from './components/wall/Feed';
 import { ConnectionsFeed } from './components/wall/ConnectionsFeed';
 import { ProfilePictureUpload } from './components/wall/ProfilePictureUpload';
-import { ProfileHeader, ProfileTab } from './components/profile';
+import { ProfileHeader } from './components/profile';
 import { NotificationsDropdown } from './components/notifications';
 import { SocialCardLayout } from './components/layout';
 import type { TabType } from './components/navigation';
@@ -262,20 +262,83 @@ function AuthenticatedApp() {
     <SocialCardLayout activeTab={getActiveTab()} onTabChange={handleTabChange}>
 
       {/* View Content */}
-      <div className="flex-1 relative overflow-hidden">
+      <div className="h-full overflow-y-auto overflow-x-hidden">
         {viewMode === 'profile' && (
-          <ProfileTab
-            user={user!}
-            userProfile={userProfile}
-            onProfileUpdate={async () => {
-              const { data } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('id', user!.id)
-                .maybeSingle();
-              setUserProfile(data);
-            }}
-          />
+          <div className="max-w-4xl mx-auto p-4 md:p-8">
+            {/* Profile Header */}
+            <ProfileHeader
+              user={user}
+              userProfile={userProfile}
+              displayName={displayName}
+              displayInitials={displayInitials}
+              searchQuery={searchQuery}
+              onProfileUpdate={() => {
+                // Refresh user profile
+                const fetchProfile = async () => {
+                  const { data } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', user!.id)
+                    .maybeSingle();
+                  setUserProfile(data);
+                };
+                fetchProfile();
+              }}
+              onCreateRoom={() => setViewMode('purpose')}
+            />
+
+            {/* Navigation Tabs - Matching Design */}
+            <div className="mt-8 mb-8">
+              <div className="flex gap-2 bg-zinc-900/80 backdrop-blur-sm rounded-full p-1.5 w-fit border border-zinc-800/50 shadow-xl">
+                <button
+                  className={`px-9 py-3 rounded-full transition-all ${profileTab === 'threads'
+                    ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-black font-medium shadow-lg shadow-cyan-400/30'
+                    : 'text-gray-400 hover:text-white hover:bg-zinc-800/50'
+                    }`}
+                  onClick={() => setProfileTab('threads')}
+                >
+                  Threads
+                </button>
+                <button
+                  className={`px-9 py-3 rounded-full transition-all ${profileTab === 'wall'
+                    ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-black font-medium shadow-lg shadow-cyan-400/30'
+                    : 'text-gray-400 hover:text-white hover:bg-zinc-800/50'
+                    }`}
+                  onClick={() => setProfileTab('wall')}
+                >
+                  Wall
+                </button>
+                <button
+                  className={`px-9 py-3 rounded-full transition-all ${profileTab === 'connections'
+                    ? 'bg-gradient-to-r from-cyan-400 to-cyan-500 text-black font-medium shadow-lg shadow-cyan-400/30'
+                    : 'text-gray-400 hover:text-white hover:bg-zinc-800/50'
+                    }`}
+                  onClick={() => setProfileTab('connections')}
+                >
+                  Connections
+                </button>
+              </div>
+            </div>
+
+            {/* Profile Content */}
+            <div className="space-y-4">
+              {profileTab === 'threads' && (
+                <MentionsFeed
+                  onThreadClick={(threadId) => {
+                    setSelectedThread(threadId);
+                    setViewMode('feed');
+                    setFeedTab('threads');
+                  }}
+                />
+              )}
+              {profileTab === 'wall' && (
+                <Feed userId={user!.id} userInitials={displayInitials} />
+              )}
+              {profileTab === 'connections' && (
+                <ConnectionsFeed userId={user!.id} userInitials={displayInitials} />
+              )}
+            </div>
+          </div>
         )}
 
         {viewMode === 'purpose' && (

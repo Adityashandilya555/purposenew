@@ -20,18 +20,12 @@
 /* Card container - main content area */
 .social-card-container {
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    position: relative;
-    /* No padding or centering by default for full-bleed support */
-}
-
-/* Use this modifier when you need the old centered card layout */
-.social-card-container--centered {
     padding: 16px;
+    display: flex;
     align-items: center;
     justify-content: center;
+    overflow: hidden;
+    position: relative;
 }
 
 /* Tab Navigation - Bottom */

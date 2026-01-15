@@ -1,302 +1,330 @@
-/**
- * ProfileTab.tsx
- * 
- * Full-bleed profile view for the Social Card shell.
- * Image fills entire screen, glass info panel anchored to bottom.
- * Fits INSIDE the existing SocialCardLayout content area.
- */
-
-import { useState, useRef } from 'react';
-import { Pencil, Share2, Camera, Loader2, Settings } from 'lucide-react';
-import { User } from '@supabase/supabase-js';
+import { useState, useRef, useEffect } from 'react';
+import { Share2, Loader2 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { compressImage, uploadImage, isImageFile, validateImageSize } from '../../lib/imageUtils';
-import { HapticFeedback } from '../../lib/hapticFeedback';
 import { toast } from 'sonner';
 import { EditSheet } from './EditSheet';
 
-interface Profile {
-    id: string;
-    full_name?: string;
-    avatar_url?: string;
-    bio?: string;
-    year?: string;
-    traits?: string[];
-    created_at?: string;
-}
+// CSS Variables matching the HTML reference design
+const CSS_VARS = {
+    accent: '#2aabee',
+    text: '#0f172a',
+    muted: '#6b7280',
+    border: '#e5e7eb',
+    bg: '#f3f4f6',
+};
 
-interface ProfileTabProps {
-    user: User;
-    userProfile: Profile | null;
-    onProfileUpdate?: () => void;
-}
-
-// Pill color variants
-const PILL_COLORS = [
-    'bg-[#2aabee]/20 border-[#2aabee]/35',      // Cyan
-    'bg-purple-500/20 border-purple-500/35',    // Purple
-    'bg-green-500/20 border-green-500/35',      // Green
+// Available traits for selection (20+ professional/student adjectives)
+const AVAILABLE_TRAITS = [
+    'Passionate', 'Driven', 'Dynamic', 'Creative', 'Analytical',
+    'Innovative', 'Strategic', 'Resilient', 'Empathetic', 'Technical',
+    'Visionary', 'Stoic', 'Leader', 'Collaborative', 'Ambitious',
+    'Adaptable', 'Dedicated', 'Resourceful', 'Inspiring', 'Thoughtful',
+    'Curious', 'Authentic', 'Focused', 'Entrepreneurial', 'Methodical'
 ];
 
-export function ProfileTab({ user, userProfile, onProfileUpdate }: ProfileTabProps) {
-    const [isEditing, setIsEditing] = useState(false);
-    const [uploading, setUploading] = useState(false);
-    const fileInputRef = useRef<HTMLInputElement>(null);
+const YEAR_OPTIONS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
 
-    // Profile data with defaults
-    const displayName = userProfile?.full_name || user?.user_metadata?.full_name || 'User';
-    const avatarUrl = userProfile?.avatar_url || user?.user_metadata?.avatar_url;
-    const bio = userProfile?.bio || 'Tap edit to add your bio...';
-    const year = userProfile?.year || '1st Year';
-    const traits: string[] = userProfile?.traits || [];
+interface ProfileTabProps {
+    userId: string;
+    userProfile: any;
+    onProfileUpdate: () => void;
+}
 
-    // Profile data for EditSheet
-    const profileData = {
-        name: displayName,
-        year,
-        about: userProfile?.bio || '',
-        traits,
-        avatarUrl: avatarUrl || '',
+export function ProfileTab({ userId, userProfile, onProfileUpdate }: ProfileTabProps) {
+    const [showEditSheet, setShowEditSheet] = useState(false);
+    const [imageUploading, setImageUploading] = useState(false);
+    const imageInputRef = useRef<HTMLInputElement>(null);
+
+    // Profile data state
+    const [profileData, setProfileData] = useState({
+        name: userProfile?.full_name || 'User',
+        year: userProfile?.year || '1st Year',
+        traits: userProfile?.tags?.slice(0, 3) || ['Passionate', 'Driven'],
+        about: userProfile?.bio || 'Focused on growth, creativity, and meaningful collaboration. Always exploring new ideas and building things that matter.',
+        imageUrl: userProfile?.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=1200',
+    });
+
+    // Sync with userProfile when it updates
+    useEffect(() => {
+        if (userProfile) {
+            setProfileData({
+                name: userProfile.full_name || 'User',
+                year: userProfile.year || '1st Year',
+                traits: userProfile.tags?.slice(0, 3) || ['Passionate', 'Driven'],
+                about: userProfile.bio || 'Focused on growth, creativity, and meaningful collaboration.',
+                imageUrl: userProfile.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=1200',
+            });
+        }
+    }, [userProfile]);
+
+    // Handle Telegram BackButton
+    useEffect(() => {
+        const tg = window.Telegram?.WebApp;
+        if (!tg) return;
+
+        if (showEditSheet) {
+            tg.BackButton?.show();
+            const handleBack = () => setShowEditSheet(false);
+            tg.BackButton?.onClick(handleBack);
+            return () => tg.BackButton?.offClick(handleBack);
+        } else {
+            tg.BackButton?.hide();
+        }
+    }, [showEditSheet]);
+
+    // Haptic feedback helper
+    const triggerHaptic = () => {
+        try {
+            window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');
+        } catch (e) {
+            // Haptic not available
+        }
     };
 
-    // Open edit sheet
-    const handleEditOpen = () => {
-        HapticFeedback.impact('light');
-        setIsEditing(true);
-    };
-
-    // Share profile
+    // Handle Share
     const handleShare = async () => {
-        HapticFeedback.impact('light');
+        triggerHaptic();
         const url = window.location.href;
 
         try {
-            const tg = (window as any).Telegram?.WebApp;
-            if (tg?.shareUrl) {
-                tg.shareUrl(url, 'Check out my profile');
+            if (window.Telegram?.WebApp) {
+                window.Telegram.WebApp.shareUrl?.(url, 'Check out my profile');
             } else if (navigator.share) {
-                await navigator.share({ title: displayName, url });
+                await navigator.share({ title: 'My Profile', url });
             } else {
-                toast.info('Share is available in Telegram');
+                await navigator.clipboard.writeText(url);
+                toast.success('Profile link copied to clipboard!');
             }
         } catch (error) {
             console.error('Share error:', error);
         }
     };
 
-    // Handle image upload
-    const handleImageClick = () => {
-        if (!uploading) {
-            HapticFeedback.impact('light');
-            fileInputRef.current?.click();
-        }
+    // Handle Edit button
+    const handleEdit = () => {
+        triggerHaptic();
+        setShowEditSheet(true);
     };
 
-    const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
-        if (!isImageFile(file)) {
-            toast.error('Please select an image file');
-            return;
-        }
-
-        if (!validateImageSize(file, 10)) {
-            toast.error('Image must be less than 10MB');
-            return;
-        }
-
+    // Handle Save from EditSheet
+    const handleSaveProfile = async (data: {
+        name: string;
+        year: string;
+        traits: string[];
+        about: string;
+        imageFile?: File;
+    }) => {
         try {
-            setUploading(true);
-            HapticFeedback.impact('medium');
+            let imageUrl = profileData.imageUrl;
 
-            const compressedFile = await compressImage(file, 1200, 1600, 0.85);
-            const timestamp = Date.now();
-            const filePath = `${user.id}/${timestamp}.jpg`;
-            const newAvatarUrl = await uploadImage(compressedFile, 'avatars', filePath);
+            // Upload new image if provided
+            if (data.imageFile) {
+                setImageUploading(true);
+                try {
+                    const fileExt = data.imageFile.name.split('.').pop();
+                    const fileName = `${userId}/avatar-${Date.now()}.${fileExt}`;
+
+                    const { error: uploadError } = await supabase.storage
+                        .from('avatars')
+                        .upload(fileName, data.imageFile, { upsert: true });
+
+                    if (uploadError) throw uploadError;
+
+                    const { data: urlData } = supabase.storage
+                        .from('avatars')
+                        .getPublicUrl(fileName);
+
+                    imageUrl = urlData.publicUrl;
+                } catch (error) {
+                    console.error('Image upload error:', error);
+                    toast.error('Failed to upload image. Other changes will be saved.');
+                } finally {
+                    setImageUploading(false);
+                }
+            }
+
+            // Update profile in Supabase
+            const updateData = {
+                full_name: data.name,
+                year: data.year,
+                tags: data.traits,
+                bio: data.about,
+                avatar_url: imageUrl,
+                updated_at: new Date().toISOString(),
+            };
 
             const { error } = await supabase
                 .from('profiles')
-                .update({ avatar_url: newAvatarUrl })
-                .eq('id', user.id);
+                .update(updateData)
+                .eq('id', userId);
 
             if (error) throw error;
 
-            HapticFeedback.notification('success');
-            toast.success('Image updated!');
-            onProfileUpdate?.();
+            // Update local state
+            setProfileData({
+                name: data.name,
+                year: data.year,
+                traits: data.traits,
+                about: data.about,
+                imageUrl,
+            });
+
+            toast.success('Profile updated successfully!');
+            setShowEditSheet(false);
+            onProfileUpdate();
         } catch (error: any) {
-            console.error('Upload error:', error);
-            HapticFeedback.notification('error');
-            toast.error('Upload failed');
-        } finally {
-            setUploading(false);
-            if (fileInputRef.current) fileInputRef.current.value = '';
+            console.error('Profile save error:', error);
+            toast.error(error.message || 'Failed to update profile');
         }
-    };
-
-    // Save profile from EditSheet
-    const handleSaveProfile = async (data: typeof profileData) => {
-        try {
-            const { error } = await supabase
-                .from('profiles')
-                .update({
-                    full_name: data.name,
-                    bio: data.about,
-                    year: data.year,
-                    traits: data.traits,
-                    avatar_url: data.avatarUrl || avatarUrl,
-                })
-                .eq('id', user.id);
-
-            if (error) throw error;
-
-            HapticFeedback.notification('success');
-            toast.success('Profile saved!');
-            onProfileUpdate?.();
-        } catch (error: any) {
-            console.error('Save error:', error);
-            HapticFeedback.notification('error');
-            toast.error('Failed to save');
-        }
-    };
-
-    // Image upload from EditSheet
-    const handleImageUpload = async (file: File): Promise<string> => {
-        const compressedFile = await compressImage(file, 1200, 1600, 0.85);
-        const timestamp = Date.now();
-        const filePath = `${user.id}/${timestamp}.jpg`;
-        return await uploadImage(compressedFile, 'avatars', filePath);
     };
 
     return (
-        <div className="relative w-full h-full overflow-hidden">
-            {/* Hidden file input */}
-            <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleFileSelect}
-                className="hidden"
-            />
-
-            {/* LAYER 1: Full-bleed Background Image */}
+        <div
+            className="min-h-screen flex items-center justify-center p-4"
+            style={{ backgroundColor: CSS_VARS.bg, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}
+        >
+            {/* Main Card */}
             <div
-                className="absolute inset-0 z-0 cursor-pointer"
-                onClick={handleImageClick}
+                className="w-full max-w-[390px] h-[844px] rounded-[44px] flex items-center justify-center relative"
+                style={{ backgroundColor: CSS_VARS.bg }}
             >
-                {avatarUrl ? (
-                    <img
-                        src={avatarUrl}
-                        alt={displayName}
-                        className="w-full h-full object-cover"
-                    />
-                ) : (
-                    <div className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-black flex flex-col items-center justify-center gap-4">
-                        <Camera className="w-16 h-16 text-slate-600" />
-                        <span className="text-slate-500 text-lg">Tap to add photo</span>
+                <div
+                    className="w-full h-full m-4 rounded-[36px] bg-white overflow-hidden flex flex-col shadow-2xl"
+                    style={{
+                        border: `1px solid ${CSS_VARS.border}`,
+                        boxShadow: '0 30px 80px rgba(0,0,0,0.12)'
+                    }}
+                >
+                    {/* Image Section */}
+                    <div className="flex-[1.2] p-3.5 bg-white">
+                        <img
+                            src={profileData.imageUrl}
+                            alt="Profile"
+                            className="w-full h-full object-cover rounded-3xl block"
+                        />
                     </div>
-                )}
 
-                {/* Upload loading overlay */}
-                {uploading && (
-                    <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                        <Loader2 className="w-12 h-12 animate-spin text-[#2aabee]" />
-                    </div>
-                )}
-            </div>
-
-            {/* LAYER 2: Bottom Gradient Overlay for readability */}
-            <div className="absolute inset-0 z-[5] pointer-events-none
-                      bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-
-            {/* LAYER 3: Glass Info Panel - Anchored to bottom */}
-            <div
-                className="absolute bottom-0 left-0 right-0 z-10 
-                   pt-20 pb-24 px-6"
-                style={{ textRendering: 'optimizeLegibility' }}
-            >
-                {/* Name & Meta */}
-                <h1 className="text-3xl font-extrabold text-white drop-shadow-lg">
-                    {displayName}
-                </h1>
-                <p className="text-base text-white/70 mt-1">{year} · Student</p>
-
-                {/* Trait Pills */}
-                {traits.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-4">
-                        {traits.map((trait, index) => (
-                            <span
-                                key={trait}
-                                className={`px-3.5 py-1.5 rounded-full text-sm font-medium 
-                           text-white border backdrop-blur-sm
-                           ${PILL_COLORS[index % PILL_COLORS.length]}`}
+                    {/* Content Section */}
+                    <div className="flex-1 p-6 flex flex-col justify-between">
+                        <div>
+                            {/* Name */}
+                            <h1
+                                className="text-[28px] font-extrabold"
+                                style={{ color: CSS_VARS.text }}
                             >
-                                {trait}
-                            </span>
-                        ))}
+                                {profileData.name}
+                            </h1>
+
+                            {/* Subtitle */}
+                            <p
+                                className="mt-1.5 text-[15px]"
+                                style={{ color: CSS_VARS.muted }}
+                            >
+                                {profileData.year} · Student
+                            </p>
+
+                            {/* Trait Pills */}
+                            <div className="flex gap-2.5 flex-wrap my-3.5">
+                                {profileData.traits.map((trait: string) => (
+                                    <div
+                                        key={trait}
+                                        className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-default select-none"
+                                        style={{
+                                            backgroundColor: CSS_VARS.accent,
+                                            color: 'white',
+                                            border: `1px solid ${CSS_VARS.accent}`,
+                                        }}
+                                    >
+                                        {trait}
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* About Section */}
+                            <div className="mt-2.5">
+                                <h2
+                                    className="text-sm font-bold mb-1.5"
+                                    style={{ color: '#111827' }}
+                                >
+                                    About Me
+                                </h2>
+                                <p
+                                    className="text-[15px] leading-relaxed"
+                                    style={{ color: '#374151' }}
+                                >
+                                    {profileData.about}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex gap-3 mt-5">
+                            <button
+                                onClick={handleEdit}
+                                className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center cursor-pointer transition-opacity hover:opacity-90"
+                                style={{
+                                    border: `1px solid ${CSS_VARS.border}`,
+                                    backgroundColor: 'white',
+                                }}
+                            >
+                                Edit
+                            </button>
+                            <button
+                                onClick={handleShare}
+                                className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center cursor-pointer transition-opacity hover:opacity-90"
+                                style={{
+                                    backgroundColor: CSS_VARS.accent,
+                                    color: 'white',
+                                    border: `1px solid ${CSS_VARS.accent}`,
+                                }}
+                            >
+                                {imageUploading ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                    'Share'
+                                )}
+                            </button>
+                        </div>
                     </div>
-                )}
-
-                {/* About */}
-                <p className="mt-4 text-sm text-white/60 leading-relaxed line-clamp-3">
-                    {bio}
-                </p>
-
-                {/* Action Buttons Row */}
-                <div className="flex items-center justify-center gap-4 mt-6">
-                    {/* Edit Button */}
-                    <button
-                        onClick={handleEditOpen}
-                        className="w-14 h-14 rounded-full 
-                       bg-white/10 backdrop-blur-md border border-white/20
-                       text-white
-                       flex items-center justify-center
-                       active:scale-95 transition-transform"
-                    >
-                        <Pencil className="w-6 h-6" />
-                    </button>
-
-                    {/* Share Button (Primary) */}
-                    <button
-                        onClick={handleShare}
-                        className="w-16 h-16 rounded-full 
-                       bg-[#2aabee] text-white
-                       shadow-[0_8px_30px_rgba(42,171,238,0.4)]
-                       flex items-center justify-center
-                       active:scale-95 transition-transform"
-                    >
-                        <Share2 className="w-7 h-7" />
-                    </button>
-
-                    {/* Settings Button */}
-                    <button
-                        onClick={() => {
-                            HapticFeedback.impact('light');
-                            toast.info('Settings coming soon');
-                        }}
-                        className="w-14 h-14 rounded-full 
-                       bg-white/10 backdrop-blur-md border border-white/20
-                       text-white
-                       flex items-center justify-center
-                       active:scale-95 transition-transform"
-                    >
-                        <Settings className="w-6 h-6" />
-                    </button>
                 </div>
-            </div>
 
-            {/* Edit Sheet - Slides over entire full-screen view */}
-            <EditSheet
-                isOpen={isEditing}
-                onClose={() => setIsEditing(false)}
-                profile={profileData}
-                onSave={handleSaveProfile}
-                onImageUpload={handleImageUpload}
-                uploading={uploading}
-            />
+                {/* Edit Sheet */}
+                <EditSheet
+                    open={showEditSheet}
+                    onClose={() => setShowEditSheet(false)}
+                    onSave={handleSaveProfile}
+                    initialData={{
+                        name: profileData.name,
+                        year: profileData.year,
+                        traits: profileData.traits,
+                        about: profileData.about,
+                    }}
+                    availableTraits={AVAILABLE_TRAITS}
+                    yearOptions={YEAR_OPTIONS}
+                />
+            </div>
         </div>
     );
+}
+
+// TypeScript declaration for Telegram WebApp
+declare global {
+    interface Window {
+        Telegram?: {
+            WebApp?: {
+                BackButton?: {
+                    show: () => void;
+                    hide: () => void;
+                    onClick: (callback: () => void) => void;
+                    offClick: (callback: () => void) => void;
+                };
+                HapticFeedback?: {
+                    impactOccurred: (style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft') => void;
+                };
+                shareUrl?: (url: string, text?: string) => void;
+            };
+        };
+    }
 }
 
 export default ProfileTab;
