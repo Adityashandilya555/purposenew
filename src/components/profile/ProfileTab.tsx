@@ -145,10 +145,10 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
             }
 
             // Update profile in Supabase
+            // Note: new schema uses 'traits' column, old schema used 'tags'
             const updateData = {
                 full_name: data.name,
                 year: data.year,
-                tags: data.traits,
                 traits: data.traits,
                 bio: data.about,
                 avatar_url: imageUrl,
