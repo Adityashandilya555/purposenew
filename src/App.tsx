@@ -262,7 +262,7 @@ function AuthenticatedApp() {
     <SocialCardLayout activeTab={getActiveTab()} onTabChange={handleTabChange}>
 
       {/* View Content */}
-      <div className="h-full overflow-y-auto overflow-x-hidden">
+      <div className="flex-1 relative overflow-hidden">
         {viewMode === 'profile' && (
           <ProfileTab
             user={user!}
