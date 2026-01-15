@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Telegram Mini App - Social Card App</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            background: #0f172a;
+            color: #f1f5f9;
+            overflow: hidden;
+        }
+
+        .phone-frame {
+            width: 375px;
+            height: 812px;
+            margin: 30px auto;
+            background: #000;
+            border: 12px solid #1a1a1a;
+            border-radius: 45px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .notch {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 28px;
+            background: #000;
+            border-radius: 0 0 30px 30px;
+            z-index: 100;
+        }
+
+        .status-bar {
+            height: 44px;
+            background: #0f172a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 16px;
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 8px;
+        }
+
+        .screen {
+            flex: 1;
+            background: #0f172a;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Card Container */
+        .card-container {
+            flex: 1;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Card Styles */
+        .card {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            border: 1px solid #334155;
+            position: relative;
+        }
+
+        .card-image {
+            width: 100%;
+            height: 50%;
+            background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: #64748b;
+            font-style: italic;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .card-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .card-image-placeholder {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .card-content {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow-y: auto;
+        }
+
+        .card-content::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .card-content::-webkit-scrollbar-track {
+            background: rgba(148,163,184,0.1);
+            border-radius: 2px;
+        }
+
+        .card-content::-webkit-scrollbar-thumb {
+            background: #38bdf8;
+            border-radius: 2px;
+        }
+
+        .card-header {
+            margin-bottom: 12px;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #f1f5f9;
+            margin-bottom: 6px;
+            line-height: 1.2;
+        }
+
+        .card-subtitle {
+            font-size: 12px;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-description {
+            font-size: 13px;
+            color: #cbd5e1;
+            line-height: 1.5;
+            margin-bottom: 16px;
+        }
+
+        .card-meta {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 16px;
+            font-size: 12px;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #94a3b8;
+        }
+
+        .meta-icon {
+            width: 20px;
+            height: 20px;
+            background: #38bdf8;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #0f172a;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .card-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: #38bdf8;
+            color: #0f172a;
+        }
+
+        .btn-primary:hover {
+            background: #0284c7;
+            transform: scale(1.02);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: #38bdf8;
+            border: 1px solid #38bdf8;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        /* Flip Card Animation */
+        .flip-card {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+        }
+
+        .flip-card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .flip-front, .flip-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+        }
+
+        .flip-back {
+            transform: rotateY(180deg);
+        }
+
+        /* Swipe Indicator */
+        .swipe-indicator {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            animation: pulse 2s infinite;
+        }
+
+        .swipe-arrow {
+            display: flex;
+            gap: 2px;
+        }
+
+        .swipe-arrow span {
+            width: 3px;
+            height: 3px;
+            background: #38bdf8;
+            border-radius: 50%;
+            animation: swipe 1s infinite;
+        }
+
+        .swipe-arrow span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .swipe-arrow span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes swipe {
+            0%, 100% { opacity: 0; transform: translateX(-4px); }
+            50% { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        /* Deep Link Badge */
+        .deeplink-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #38bdf8;
+            color: #0f172a;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            z-index: 10;
+        }
+
+        /* Tab Navigation - MOVED TO BOTTOM */
+        .tab-nav {
+            display: flex;
+            gap: 0;
+            padding: 0;
+            background: #1e293b;
+            border-top: 1px solid #334155;
+            height: 60px;
+            align-items: center;
+            justify-content: space-around;
+        }
+
+        .tab-btn {
+            flex: 1;
+            height: 100%;
+            padding: 8px;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border-top: 3px solid transparent;
+            transition: all 0.3s ease;
+            text-transform: capitalize;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .tab-btn.active {
+            color: #38bdf8;
+            border-top-color: #38bdf8;
+        }
+
+        .tab-btn:hover {
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        .tab-icon-svg {
+            width: 24px;
+            height: 24px;
+            stroke: currentColor;
+        }
+
+        /* Tab Content */
+        .tab-content {
+            display: none;
+            width: 100%;
+            height: 100%;
+        }
+
+        .tab-content.active {
+            display: flex;
+        }
+
+        /* Modal for Deep Link */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            animation: fadeIn 0.3s;
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: #1e293b;
+            padding: 24px;
+            border-radius: 16px;
+            width: 85%;
+            max-width: 300px;
+            border: 1px solid #334155;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #f1f5f9;
+            margin-bottom: 12px;
+        }
+
+        .modal-text {
+            font-size: 13px;
+            color: #cbd5e1;
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .modal-btn-primary {
+            background: #38bdf8;
+            color: #0f172a;
+        }
+
+        .modal-btn-primary:hover {
+            background: #0284c7;
+        }
+
+        .modal-btn-secondary {
+            background: transparent;
+            color: #38bdf8;
+            border: 1px solid #38bdf8;
+        }
+
+        .modal-btn-secondary:hover {
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        @media (max-width: 768px) {
+            .phone-frame {
+                width: 340px;
+                height: 680px;
+                border-width: 10px;
+                border-radius: 35px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="phone-frame">
+        <div class="notch"></div>
+        <div class="status-bar">
+            <span>9:41</span>
+            <span>📶 📡 🔋</span>
+        </div>
+        
+        <div class="screen">
+            <div class="card-container">
+                <!-- PROFILE TAB -->
+                <div class="tab-content active" id="profile">
+                    <div class="card">
+                        <div class="card-image">
+                            <div class="card-image-placeholder">Portrait Image</div>
+                        </div>
+                        <div class="card-content">
+                            <div>
+                                <div class="card-header">
+                                    <div class="card-title">Karma parties blasoom</div>
+                                    <div class="card-subtitle">Event Series</div>
+                                </div>
+                                <div class="card-description">
+                                    A lyrical odyssey where beats meet balance. Echoes of payback wrapped in raw talents.
+                                </div>
+                                <div class="card-meta">
+                                    <div class="meta-item">
+                                        <div class="meta-icon">⏱</div>
+                                        <span>35 min</span>
+                                    </div>
+                                    <div class="meta-item">
+                                        <div class="meta-icon">📅</div>
+                                        <span>27 Dec 2024</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-actions">
+                                <button class="btn btn-primary" style="display: flex; align-items: center; justify-content: center; gap: 6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>Share</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MATES TAB -->
+                <div class="tab-content" id="mates">
+                    <div class="card">
+                        <div class="flip-card" id="flipCard">
+                            <div class="flip-front">
+                                <div class="card-image">
+                                    <div class="card-image-placeholder">Mate Profile</div>
+                                </div>
+                                <div class="card-content">
+                                    <div>
+                                        <div class="card-header">
+                                            <div class="card-title">Alex Creative</div>
+                                            <div class="card-subtitle">Music Producer</div>
+                                        </div>
+                                        <div class="card-description">
+                                            Crafting sonic landscapes with innovative production techniques and collaborative spirit.
+                                        </div>
+                                        <div class="card-meta">
+                                            <div class="meta-item">
+                                                <div class="meta-icon">⭐</div>
+                                                <span>4.8 Rating</span>
+                                            </div>
+                                            <div class="meta-item">
+                                                <div class="meta-icon">👥</div>
+                                                <span>2.3K Followers</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="swipe-indicator">
+                                        <div class="swipe-arrow">
+                                            <span></span>
+                                            <span></span>
+                                            <span></span>
+                                        </div>
+                                        Swipe for more
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flip-back">
+                                <div class="card-content" style="justify-content: flex-start;">
+                                    <div class="card-header" style="margin-top: 40px;">
+                                        <div class="card-title">About Alex</div>
+                                    </div>
+                                    <div class="card-description" style="margin-bottom: 20px;">
+                                        <strong>Specialties:</strong><br/>
+                                        • Electronic Music Production<br/>
+                                        • Beat Making & Mixing<br/>
+                                        • Collaborative Sessions<br/><br/>
+                                        <strong>Experience:</strong><br/>
+                                        • 8+ years in music production<br/>
+                                        • 50+ Released Tracks<br/>
+                                        • Open for collaborations
+                                    </div>
+                                    <div class="card-actions">
+                                        <button class="btn btn-primary">Connect</button>
+                                        <button class="btn btn-secondary" style="display: flex; align-items: center; justify-content: center; gap: 6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>Share</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PERSONA TAB -->
+                <div class="tab-content" id="persona">
+                    <div class="card">
+                        <div class="deeplink-badge">Deep Link</div>
+                        <div class="card-image">
+                            <div class="card-image-placeholder">Persona Profile</div>
+                        </div>
+                        <div class="card-content">
+                            <div>
+                                <div class="card-header">
+                                    <div class="card-title">Luna Voice</div>
+                                    <div class="card-subtitle">Podcast Host</div>
+                                </div>
+                                <div class="card-description">
+                                    Host of "Sonic Conversations" - exploring music, culture, and creativity with industry leaders.
+                                </div>
+                                <div class="card-meta">
+                                    <div class="meta-item">
+                                        <div class="meta-icon">🎙</div>
+                                        <span>150+ Episodes</span>
+                                    </div>
+                                    <div class="meta-item">
+                                        <div class="meta-icon">👂</div>
+                                        <span>500K Listeners</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-actions">
+                                <button class="btn btn-primary" onclick="showDeepLinkModal()">Start Chat</button>
+                                <button class="btn btn-secondary">Like</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTTOM TAB NAVIGATION -->
+            <div class="tab-nav">
+                <button class="tab-btn active" data-tab="profile">
+                    <svg class="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Profile</span>
+                </button>
+                <button class="tab-btn" data-tab="mates">
+                    <svg class="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                    <span>Mates</span>
+                </button>
+                <button class="tab-btn" data-tab="persona">
+                    <svg class="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                    <span>Persona</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Deep Link Modal -->
+    <div class="modal" id="deepLinkModal">
+        <div class="modal-content">
+            <div class="modal-title">Deep Link Activated</div>
+            <div class="modal-text">
+                Opening chat with <strong>Luna Voice</strong>...
+                <br/><br/>
+                This would redirect to: <br/>
+                <code style="background: #0f172a; padding: 6px; border-radius: 4px; font-size: 11px; color: #38bdf8;">tg://user_id=luna_voice?tab=chat</code>
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn modal-btn-primary" onclick="closeDeepLinkModal()">Continue to Chat</button>
+                <button class="modal-btn modal-btn-secondary" onclick="closeDeepLinkModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tab Navigation
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const tabName = this.getAttribute('data-tab');
+                
+                // Remove active from all buttons and contents
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                
+                // Add active to clicked button and corresponding content
+                this.classList.add('active');
+                document.getElementById(tabName).classList.add('active');
+
+                // Reset flip card when switching tabs
+                if (tabName === 'mates') {
+                    document.getElementById('flipCard').classList.remove('flipped');
+                }
+            });
+        });
+
+        // Flip Card for Mates Tab
+        let touchStartX = 0;
+        let touchEndX = 0;
+        const flipCard = document.getElementById('flipCard');
+
+        flipCard.addEventListener('click', function(e) {
+            if (!e.target.closest('.card-actions')) {
+                this.classList.toggle('flipped');
+            }
+        });
+
+        flipCard.parentElement.addEventListener('touchstart', e => {
+            touchStartX = e.changedTouches[0].screenX;
+        });
+
+        flipCard.parentElement.addEventListener('touchend', e => {
+            touchEndX = e.changedTouches[0].screenX;
+            handleSwipe();
+        });
+
+        function handleSwipe() {
+            const diffX = touchStartX - touchEndX;
+            if (Math.abs(diffX) > 50) {
+                flipCard.classList.toggle('flipped');
+            }
+        }
+
+        // Deep Link Modal
+        function showDeepLinkModal() {
+            document.getElementById('deepLinkModal').classList.add('show');
+        }
+
+        function closeDeepLinkModal() {
+            document.getElementById('deepLinkModal').classList.remove('show');
+        }
+
+        // Close modal when clicking outside
+        window.addEventListener('click', function(event) {
+            const modal = document.getElementById('deepLinkModal');
+            if (event.target === modal) {
+                closeDeepLinkModal();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,271 @@
+/**
+ * Social Card Layout Styles
+ * 
+ * Mobile-first styles for the TMA Social Card shell.
+ * Uses Telegram CSS variables for safe areas and viewport.
+ */
+
+/* Screen container - fills entire viewport */
+.social-card-screen {
+    display: flex;
+    flex-direction: column;
+    /* Use Telegram viewport height, fallback to 100dvh */
+    height: var(--tg-viewport-height, 100dvh);
+    width: 100%;
+    background: #0f172a;
+    overflow: hidden;
+    position: relative;
+}
+
+/* Card container - main content area */
+.social-card-container {
+    flex: 1;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+}
+
+/* Tab Navigation - Bottom */
+.tab-nav {
+    display: flex;
+    gap: 0;
+    padding: 0;
+    background: #1e293b;
+    border-top: 1px solid #334155;
+    height: 60px;
+    align-items: center;
+    justify-content: space-around;
+    flex-shrink: 0;
+}
+
+.tab-btn {
+    flex: 1;
+    height: 100%;
+    padding: 8px;
+    background: none;
+    border: none;
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border-top: 3px solid transparent;
+    transition: all 0.3s ease;
+    text-transform: capitalize;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.tab-btn.active {
+    color: #38bdf8;
+    border-top-color: #38bdf8;
+}
+
+.tab-btn:hover {
+    background: rgba(56, 189, 248, 0.05);
+}
+
+.tab-btn:active {
+    background: rgba(56, 189, 248, 0.1);
+}
+
+.tab-icon-svg {
+    width: 24px;
+    height: 24px;
+    stroke: currentColor;
+}
+
+/* Card base styles (for content within) */
+.social-card {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    border: 1px solid #334155;
+    position: relative;
+}
+
+.social-card-image {
+    width: 100%;
+    height: 50%;
+    background: linear-gradient(135deg, #334155 0%, #1e293b 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    position: relative;
+}
+
+.social-card-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.social-card-content {
+    flex: 1;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-y: auto;
+}
+
+.social-card-content::-webkit-scrollbar {
+    width: 4px;
+}
+
+.social-card-content::-webkit-scrollbar-track {
+    background: rgba(148, 163, 184, 0.1);
+    border-radius: 2px;
+}
+
+.social-card-content::-webkit-scrollbar-thumb {
+    background: #38bdf8;
+    border-radius: 2px;
+}
+
+.social-card-header {
+    margin-bottom: 12px;
+}
+
+.social-card-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-bottom: 6px;
+    line-height: 1.2;
+}
+
+.social-card-subtitle {
+    font-size: 12px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.social-card-description {
+    font-size: 13px;
+    color: #cbd5e1;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+.social-card-meta {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 16px;
+    font-size: 12px;
+}
+
+.meta-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #94a3b8;
+}
+
+.meta-icon {
+    width: 20px;
+    height: 20px;
+    background: #38bdf8;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0f172a;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.social-card-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.social-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.social-btn-primary {
+    background: #38bdf8;
+    color: #0f172a;
+}
+
+.social-btn-primary:hover {
+    background: #0284c7;
+    transform: scale(1.02);
+}
+
+.social-btn-primary:active {
+    transform: scale(0.98);
+}
+
+.social-btn-secondary {
+    background: transparent;
+    color: #38bdf8;
+    border: 1px solid #38bdf8;
+}
+
+.social-btn-secondary:hover {
+    background: rgba(56, 189, 248, 0.1);
+}
+
+/* Swipe indicator animation */
+.swipe-indicator {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+
+    0%,
+    100% {
+        opacity: 0.5;
+    }
+
+    50% {
+        opacity: 1;
+    }
+}
+
+/* Deep link badge */
+.deeplink-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: #38bdf8;
+    color: #0f172a;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    z-index: 10;
+}

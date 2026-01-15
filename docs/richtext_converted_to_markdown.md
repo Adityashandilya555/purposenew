@@ -333,3 +333,88 @@ In some transition states, specifically on Android, the app might display its ow
 Converting the 'Purpose' application into a native-feeling Telegram Mini App on Android is a multidimensional engineering task. It moves beyond simple web development into the realm of platform integration. By rigorously implementing viewport stabilization for full-screen immersion, utilizing dynamic safeAreaInset binding to respect Android's diverse hardware, and deploying the addToHomeScreen feature for persistent access, the application can transcend the limitations of a typical WebView.
 
 The utilization of @telegram-apps/sdk-react provides the necessary type safety and state management to handle these complex asynchronous interactions. However, success lies in the details: the precise timing of the full-screen request, the fallback logic for safe areas, and the subtle use of haptic feedback. When executed according to this blueprint, the 'Purpose' app will offer an experience indistinguishable from a native Android application, combining the frictionless distribution of Telegram with the immersion and performance of native software.
+<header>Table 2: Haptic Feedback Implementation Strategy</header>
+
+<table>
+  <thead>
+    <tr>
+      <th>Feedback Type</th>
+      <th>Method</th>
+      <th>UX Scenario in 'Purpose'</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Impact (Light)</td>
+      <td><code>impactOccurred('light')</code></td>
+      <td>Tapping secondary buttons, toggling switches, or tab navigation.</td>
+    </tr>
+    <tr>
+      <td>Impact (Medium)</td>
+      <td><code>impactOccurred('medium')</code></td>
+      <td>Primary actions (e.g., "Save Goal", "Confirm").</td>
+    </tr>
+    <tr>
+      <td>Impact (Heavy)</td>
+      <td><code>impactOccurred('heavy')</code></td>
+      <td>Destructive actions (e.g., "Delete Item") or significant state changes.</td>
+    </tr>
+    <tr>
+      <td>Notification (Success)</td>
+      <td><code>notificationOccurred('success')</code></td>
+      <td>Completion of an async operation (e.g., data saved to server).</td>
+    </tr>
+    <tr>
+      <td>Notification (Error)</td>
+      <td><code>notificationOccurred('error')</code></td>
+      <td>Form validation failure or network error.</td>
+    </tr>
+    <tr>
+      <td>Selection</td>
+      <td><code>selectionChanged()</code></td>
+      <td>Movement of a slider, picker wheel, or carousel swipe.</td>
+    </tr>
+  </tbody>
+</table>
+
+<footer>Export to Sheets</footer>
+# Table 1: Critical SDK Context Providers and Their Roles
+
+<table>
+<thead>
+<tr>
+<th>Provider/Hook</th>
+<th>Functionality in 'Purpose'</th>
+<th>Data Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SDKProvider</td>
+<td>Global initialization and context management.</td>
+<td>window.Telegram.WebApp</td>
+</tr>
+<tr>
+<td>useMiniApp</td>
+<td>Access to core app lifecycle (close, ready) and UI chrome.</td>
+<td>web_app_setup_closing_behavior</td>
+</tr>
+<tr>
+<td>useViewport</td>
+<td>Real-time dimensions, safe areas, and expansion state.</td>
+<td>viewport_changed event</td>
+</tr>
+<tr>
+<td>useThemeParams</td>
+<td>User's color palette for native theming.</td>
+<td>theme_changed event</td>
+</tr>
+<tr>
+<td>useHapticFeedback</td>
+<td>Methods to trigger vibration.</td>
+<td>web_app_trigger_haptic_feedback</td>
+</tr>
+</tbody>
+</table>
+
+<img>Export to Sheets icon</img> Export to Sheets <img>Download icon</img>
