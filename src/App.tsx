@@ -279,6 +279,7 @@ function AuthenticatedApp() {
               };
               fetchProfile();
             }}
+            onSignOut={() => setShowLogoutDialog(true)}
           />
         )}
 

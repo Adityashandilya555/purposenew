@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Share2, Loader2 } from 'lucide-react';
+import { Share2, Loader2, LogOut } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { toast } from 'sonner';
 import { EditSheet } from './EditSheet';
@@ -28,9 +28,10 @@ interface ProfileTabProps {
     userId: string;
     userProfile: any;
     onProfileUpdate: () => void;
+    onSignOut: () => void;
 }
 
-export function ProfileTab({ userId, userProfile, onProfileUpdate }: ProfileTabProps) {
+export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: ProfileTabProps) {
     const [showEditSheet, setShowEditSheet] = useState(false);
     const [imageUploading, setImageUploading] = useState(false);
     const imageInputRef = useRef<HTMLInputElement>(null);
@@ -246,7 +247,7 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate }: ProfileTabP
                         </div>
                     </div>
 
-                    {/* Action Buttons - Both Blue */}
+                    {/* Action Buttons */}
                     <div className="flex gap-3 mt-4 pb-2">
                         <button
                             onClick={handleEdit}
@@ -266,11 +267,25 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate }: ProfileTabP
                                 color: 'white',
                             }}
                         >
-                            {imageUploading ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                                'Share'
-                            )}
+                            Share
+                        </button>
+                    </div>
+
+                    {/* Sign Out Button */}
+                    <div className="mt-2 pb-2">
+                        <button
+                            onClick={() => {
+                                triggerHaptic();
+                                onSignOut();
+                            }}
+                            className="w-full py-3 rounded-full font-semibold flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-90"
+                            style={{
+                                backgroundColor: '#ef4444',
+                                color: 'white',
+                            }}
+                        >
+                            <LogOut className="w-4 h-4" />
+                            Sign Out
                         </button>
                     </div>
                 </div>
