@@ -130,12 +130,12 @@ export function EditSheet({
 
     return (
         <div
-            className="absolute inset-0 flex items-end transition-all"
-            style={{ backgroundColor: 'rgba(0,0,0,0.4)' }}
+            className="fixed inset-0 flex items-end z-50 transition-all"
+            style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
             onClick={handleBackdropClick}
         >
             <div
-                className="w-full bg-white rounded-t-[28px] p-5 max-h-[85vh] overflow-y-auto"
+                className="w-full bg-white rounded-t-[28px] p-5 max-h-[85vh] overflow-y-auto shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Header */}

@@ -180,129 +180,116 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate }: ProfileTabP
 
     return (
         <div
-            className="min-h-screen flex items-center justify-center p-4"
-            style={{ backgroundColor: CSS_VARS.bg, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}
+            className="h-full w-full flex flex-col"
+            style={{ backgroundColor: 'white', fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}
         >
-            {/* Main Card */}
-            <div
-                className="w-full max-w-[390px] h-[844px] rounded-[44px] flex items-center justify-center relative"
-                style={{ backgroundColor: CSS_VARS.bg }}
-            >
-                <div
-                    className="w-full h-full m-4 rounded-[36px] bg-white overflow-hidden flex flex-col shadow-2xl"
-                    style={{
-                        border: `1px solid ${CSS_VARS.border}`,
-                        boxShadow: '0 30px 80px rgba(0,0,0,0.12)'
-                    }}
-                >
-                    {/* Image Section */}
-                    <div className="flex-[1.2] p-3.5 bg-white">
-                        <img
-                            src={profileData.imageUrl}
-                            alt="Profile"
-                            className="w-full h-full object-cover rounded-3xl block"
-                        />
-                    </div>
-
-                    {/* Content Section */}
-                    <div className="flex-1 p-6 flex flex-col justify-between">
-                        <div>
-                            {/* Name */}
-                            <h1
-                                className="text-[28px] font-extrabold"
-                                style={{ color: CSS_VARS.text }}
-                            >
-                                {profileData.name}
-                            </h1>
-
-                            {/* Subtitle */}
-                            <p
-                                className="mt-1.5 text-[15px]"
-                                style={{ color: CSS_VARS.muted }}
-                            >
-                                {profileData.year} · Student
-                            </p>
-
-                            {/* Trait Pills */}
-                            <div className="flex gap-2.5 flex-wrap my-3.5">
-                                {profileData.traits.map((trait: string) => (
-                                    <div
-                                        key={trait}
-                                        className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-default select-none"
-                                        style={{
-                                            backgroundColor: CSS_VARS.accent,
-                                            color: 'white',
-                                            border: `1px solid ${CSS_VARS.accent}`,
-                                        }}
-                                    >
-                                        {trait}
-                                    </div>
-                                ))}
-                            </div>
-
-                            {/* About Section */}
-                            <div className="mt-2.5">
-                                <h2
-                                    className="text-sm font-bold mb-1.5"
-                                    style={{ color: '#111827' }}
-                                >
-                                    About Me
-                                </h2>
-                                <p
-                                    className="text-[15px] leading-relaxed"
-                                    style={{ color: '#374151' }}
-                                >
-                                    {profileData.about}
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Action Buttons */}
-                        <div className="flex gap-3 mt-5">
-                            <button
-                                onClick={handleEdit}
-                                className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center cursor-pointer transition-opacity hover:opacity-90"
-                                style={{
-                                    border: `1px solid ${CSS_VARS.border}`,
-                                    backgroundColor: 'white',
-                                }}
-                            >
-                                Edit
-                            </button>
-                            <button
-                                onClick={handleShare}
-                                className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center cursor-pointer transition-opacity hover:opacity-90"
-                                style={{
-                                    backgroundColor: CSS_VARS.accent,
-                                    color: 'white',
-                                    border: `1px solid ${CSS_VARS.accent}`,
-                                }}
-                            >
-                                {imageUploading ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                ) : (
-                                    'Share'
-                                )}
-                            </button>
-                        </div>
-                    </div>
+            {/* Full-screen Card - Native feel */}
+            <div className="flex-1 flex flex-col overflow-hidden">
+                {/* Image Section */}
+                <div className="flex-[1.1] p-3 bg-white">
+                    <img
+                        src={profileData.imageUrl}
+                        alt="Profile"
+                        className="w-full h-full object-cover rounded-3xl block shadow-lg"
+                    />
                 </div>
 
-                {/* Edit Sheet */}
-                <EditSheet
-                    open={showEditSheet}
-                    onClose={() => setShowEditSheet(false)}
-                    onSave={handleSaveProfile}
-                    initialData={{
-                        name: profileData.name,
-                        year: profileData.year,
-                        traits: profileData.traits,
-                        about: profileData.about,
-                    }}
-                    availableTraits={AVAILABLE_TRAITS}
-                    yearOptions={YEAR_OPTIONS}
-                />
+                {/* Content Section */}
+                <div className="flex-1 p-5 flex flex-col justify-between bg-white">
+                    <div>
+                        {/* Name */}
+                        <h1
+                            className="text-[26px] font-extrabold"
+                            style={{ color: CSS_VARS.text }}
+                        >
+                            {profileData.name}
+                        </h1>
+
+                        {/* Subtitle */}
+                        <p
+                            className="mt-1 text-[15px]"
+                            style={{ color: CSS_VARS.muted }}
+                        >
+                            {profileData.year} · Student
+                        </p>
+
+                        {/* Trait Pills */}
+                        <div className="flex gap-2 flex-wrap my-3">
+                            {profileData.traits.map((trait: string) => (
+                                <div
+                                    key={trait}
+                                    className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-default select-none"
+                                    style={{
+                                        backgroundColor: CSS_VARS.accent,
+                                        color: 'white',
+                                    }}
+                                >
+                                    {trait}
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* About Section */}
+                        <div className="mt-2">
+                            <h2
+                                className="text-sm font-bold mb-1"
+                                style={{ color: '#111827' }}
+                            >
+                                About Me
+                            </h2>
+                            <p
+                                className="text-[14px] leading-relaxed"
+                                style={{ color: '#374151' }}
+                            >
+                                {profileData.about}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Action Buttons - Both Blue */}
+                    <div className="flex gap-3 mt-4 pb-2">
+                        <button
+                            onClick={handleEdit}
+                            className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center cursor-pointer transition-opacity hover:opacity-90"
+                            style={{
+                                backgroundColor: CSS_VARS.accent,
+                                color: 'white',
+                            }}
+                        >
+                            Edit
+                        </button>
+                        <button
+                            onClick={handleShare}
+                            className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center cursor-pointer transition-opacity hover:opacity-90"
+                            style={{
+                                backgroundColor: CSS_VARS.accent,
+                                color: 'white',
+                            }}
+                        >
+                            {imageUploading ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                                'Share'
+                            )}
+                        </button>
+                    </div>
+                </div>
             </div>
+
+            {/* Edit Sheet */}
+            <EditSheet
+                open={showEditSheet}
+                onClose={() => setShowEditSheet(false)}
+                onSave={handleSaveProfile}
+                initialData={{
+                    name: profileData.name,
+                    year: profileData.year,
+                    traits: profileData.traits,
+                    about: profileData.about,
+                }}
+                availableTraits={AVAILABLE_TRAITS}
+                yearOptions={YEAR_OPTIONS}
+            />
         </div>
     );
 }
