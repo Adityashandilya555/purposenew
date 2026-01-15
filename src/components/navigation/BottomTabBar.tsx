@@ -1,11 +1,13 @@
 /**
  * BottomTabBar.tsx
  * 
- * Mobile-first bottom tab navigation for the Social Card shell.
- * Includes haptic feedback and safe area handling for Telegram Mini App.
+ * Native-Grade bottom tab navigation for Telegram Mini App.
+ * Uses 80px height for professional feel with safe area handling.
+ * Includes haptic feedback on tab changes.
  */
 
 import { HapticFeedback } from '../../lib/hapticFeedback';
+import '../../styles/native-overrides.css';
 
 export type TabType = 'profile' | 'mates' | 'persona';
 
@@ -14,16 +16,16 @@ interface BottomTabBarProps {
     onTabChange: (tab: TabType) => void;
 }
 
-// SVG Icons from HTML design
+// SVG Icons optimized for 26px
 const ProfileIcon = () => (
-    <svg className="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
         <circle cx="12" cy="7" r="4" />
     </svg>
 );
 
 const MatesIcon = () => (
-    <svg className="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
         <circle cx="9" cy="7" r="4" />
         <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
@@ -32,7 +34,7 @@ const MatesIcon = () => (
 );
 
 const PersonaIcon = () => (
-    <svg className="tab-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
         <polyline points="9 22 9 12 15 12 15 22" />
     </svg>
@@ -54,16 +56,11 @@ export function BottomTabBar({ activeTab, onTabChange }: BottomTabBarProps) {
     };
 
     return (
-        <nav
-            className="tab-nav"
-            style={{
-                paddingBottom: 'var(--tg-viewport-content-safe-area-inset-bottom, 0px)',
-            }}
-        >
+        <nav className="native-bottom-nav">
             {tabs.map(({ id, label, icon: Icon }) => (
                 <button
                     key={id}
-                    className={`tab-btn ${activeTab === id ? 'active' : ''}`}
+                    className={`native-tab-btn ${activeTab === id ? 'native-tab-btn--active' : ''}`}
                     onClick={() => handleTabClick(id)}
                     aria-current={activeTab === id ? 'page' : undefined}
                 >

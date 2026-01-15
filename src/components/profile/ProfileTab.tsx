@@ -1,17 +1,18 @@
+/**
+ * ProfileTab.tsx
+ * 
+ * Native-Grade Profile component for Telegram Mini App.
+ * Uses Telegram theme CSS variables for consistent theming.
+ * Implements proper scroll physics and safe area handling.
+ */
+
 import { useState, useRef, useEffect } from 'react';
-import { Share2, Loader2, LogOut } from 'lucide-react';
+import { Loader2, LogOut } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { toast } from 'sonner';
 import { EditSheet } from './EditSheet';
-
-// CSS Variables matching the HTML reference design
-const CSS_VARS = {
-    accent: '#2aabee',
-    text: '#0f172a',
-    muted: '#6b7280',
-    border: '#e5e7eb',
-    bg: '#f3f4f6',
-};
+import '../../styles/native-overrides.css';
+import '../../types/telegram.d';
 
 // Available traits for selection (20+ professional/student adjectives)
 const AVAILABLE_TRAITS = [
@@ -34,15 +35,14 @@ interface ProfileTabProps {
 export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: ProfileTabProps) {
     const [showEditSheet, setShowEditSheet] = useState(false);
     const [imageUploading, setImageUploading] = useState(false);
-    const imageInputRef = useRef<HTMLInputElement>(null);
 
     // Profile data state
     const [profileData, setProfileData] = useState({
         name: userProfile?.full_name || 'User',
         year: userProfile?.year || '1st Year',
-        traits: userProfile?.tags?.slice(0, 3) || ['Passionate', 'Driven'],
-        about: userProfile?.bio || 'Focused on growth, creativity, and meaningful collaboration. Always exploring new ideas and building things that matter.',
-        imageUrl: userProfile?.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=1200',
+        traits: userProfile?.tags?.slice(0, 3) || userProfile?.traits?.slice(0, 3) || [],
+        about: userProfile?.bio || 'Focused on growth, creativity, and meaningful collaboration.',
+        imageUrl: userProfile?.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800',
     });
 
     // Sync with userProfile when it updates
@@ -51,9 +51,9 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
             setProfileData({
                 name: userProfile.full_name || 'User',
                 year: userProfile.year || '1st Year',
-                traits: userProfile.tags?.slice(0, 3) || ['Passionate', 'Driven'],
+                traits: userProfile.tags?.slice(0, 3) || userProfile.traits?.slice(0, 3) || [],
                 about: userProfile.bio || 'Focused on growth, creativity, and meaningful collaboration.',
-                imageUrl: userProfile.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=1200',
+                imageUrl: userProfile.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800',
             });
         }
     }, [userProfile]);
@@ -149,6 +149,7 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
                 full_name: data.name,
                 year: data.year,
                 tags: data.traits,
+                traits: data.traits,
                 bio: data.about,
                 avatar_url: imageUrl,
                 updated_at: new Date().toISOString(),
@@ -180,114 +181,76 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
     };
 
     return (
-        <div
-            className="h-full w-full flex flex-col"
-            style={{ backgroundColor: 'white', fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }}
-        >
-            {/* Full-screen Card - Native feel */}
-            <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="native-profile-container">
+            {/* Profile Card */}
+            <div className="native-profile-card">
                 {/* Image Section */}
-                <div className="flex-[1.1] p-3 bg-white">
+                <div className="native-profile-image">
                     <img
                         src={profileData.imageUrl}
                         alt="Profile"
-                        className="w-full h-full object-cover rounded-3xl block shadow-lg"
                     />
                 </div>
 
                 {/* Content Section */}
-                <div className="flex-1 p-5 flex flex-col justify-between bg-white">
+                <div className="native-profile-content">
+                    {/* Name */}
                     <div>
-                        {/* Name */}
-                        <h1
-                            className="text-[26px] font-extrabold"
-                            style={{ color: CSS_VARS.text }}
-                        >
+                        <h1 className="native-profile-name">
                             {profileData.name}
                         </h1>
-
-                        {/* Subtitle */}
-                        <p
-                            className="mt-1 text-[15px]"
-                            style={{ color: CSS_VARS.muted }}
-                        >
+                        <p className="native-profile-subtitle">
                             {profileData.year} · Student
                         </p>
+                    </div>
 
-                        {/* Trait Pills */}
-                        <div className="flex gap-2 flex-wrap my-3">
+                    {/* Trait Pills */}
+                    {profileData.traits.length > 0 && (
+                        <div className="native-pill-grid">
                             {profileData.traits.map((trait: string) => (
-                                <div
-                                    key={trait}
-                                    className="px-4 py-2 rounded-full text-[13px] font-semibold cursor-default select-none"
-                                    style={{
-                                        backgroundColor: CSS_VARS.accent,
-                                        color: 'white',
-                                    }}
-                                >
+                                <span key={trait} className="native-trait-pill">
                                     {trait}
-                                </div>
+                                </span>
                             ))}
                         </div>
+                    )}
 
-                        {/* About Section */}
-                        <div className="mt-2">
-                            <h2
-                                className="text-sm font-bold mb-1"
-                                style={{ color: '#111827' }}
-                            >
-                                About Me
-                            </h2>
-                            <p
-                                className="text-[14px] leading-relaxed"
-                                style={{ color: '#374151' }}
-                            >
-                                {profileData.about}
-                            </p>
-                        </div>
+                    {/* About Section */}
+                    <div>
+                        <h2 className="native-profile-about-title">About Me</h2>
+                        <p className="native-profile-about-text">
+                            {profileData.about}
+                        </p>
                     </div>
 
                     {/* Action Buttons */}
-                    <div className="flex gap-3 mt-4 pb-2">
+                    <div style={{ display: 'flex', gap: '12px', marginTop: 'auto' }}>
                         <button
                             onClick={handleEdit}
-                            className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center cursor-pointer transition-opacity hover:opacity-90"
-                            style={{
-                                backgroundColor: CSS_VARS.accent,
-                                color: 'white',
-                            }}
+                            className="native-action-btn native-action-btn--primary"
                         >
                             Edit
                         </button>
                         <button
                             onClick={handleShare}
-                            className="flex-1 py-3 rounded-full font-semibold flex items-center justify-center cursor-pointer transition-opacity hover:opacity-90"
-                            style={{
-                                backgroundColor: CSS_VARS.accent,
-                                color: 'white',
-                            }}
+                            className="native-action-btn native-action-btn--primary"
                         >
                             Share
                         </button>
                     </div>
 
                     {/* Sign Out Button */}
-                    <div className="mt-2 pb-2">
-                        <button
-                            onClick={() => {
-                                triggerHaptic();
-                                onSignOut();
-                            }}
-                            className="w-full py-3 rounded-full font-semibold flex items-center justify-center gap-2 cursor-pointer transition-opacity hover:opacity-90"
-                            style={{
-                                backgroundColor: '#ef4444',
-                                color: 'white',
-                            }}
-                        >
-                            <LogOut className="w-4 h-4" />
-                            Sign Out
-                        </button>
-                    </div>
+                    <button
+                        onClick={() => {
+                            triggerHaptic();
+                            onSignOut();
+                        }}
+                        className="native-action-btn native-action-btn--danger"
+                        style={{ marginTop: '8px' }}
+                    >
+                        <LogOut style={{ width: '18px', height: '18px' }} />
+                        Sign Out
+                    </button>
                 </div>
             </div>
 
@@ -309,24 +272,5 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
     );
 }
 
-// TypeScript declaration for Telegram WebApp
-declare global {
-    interface Window {
-        Telegram?: {
-            WebApp?: {
-                BackButton?: {
-                    show: () => void;
-                    hide: () => void;
-                    onClick: (callback: () => void) => void;
-                    offClick: (callback: () => void) => void;
-                };
-                HapticFeedback?: {
-                    impactOccurred: (style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft') => void;
-                };
-                shareUrl?: (url: string, text?: string) => void;
-            };
-        };
-    }
-}
-
 export default ProfileTab;
+
