@@ -271,6 +271,14 @@ function AuthenticatedApp() {
             onAvatarUpload={(url) => {
               setUserProfile((prev: any) => prev ? { ...prev, avatar_url: url } : null);
             }}
+            onProfileUpdate={async () => {
+              const { data } = await supabase
+                .from('profiles')
+                .select('*')
+                .eq('id', user!.id)
+                .maybeSingle();
+              setUserProfile(data);
+            }}
           />
         )}
 
