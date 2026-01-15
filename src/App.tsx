@@ -13,11 +13,10 @@ import { toast } from 'sonner';
 import { Feed } from './components/wall/Feed';
 import { ConnectionsFeed } from './components/wall/ConnectionsFeed';
 import { ProfilePictureUpload } from './components/wall/ProfilePictureUpload';
-import { ProfileHeader } from './components/profile';
+import { ProfileHeader, ProfileTab } from './components/profile';
 import { NotificationsDropdown } from './components/notifications';
 import { SocialCardLayout } from './components/layout';
 import type { TabType } from './components/navigation';
-import { ProfileCard } from './components/cards';
 
 // Lazy-loaded heavy routes for code splitting
 const ProfileVisitorView = lazy(() => import('./components/profile/ProfileVisitorView').then(m => ({ default: m.ProfileVisitorView })));
@@ -265,12 +264,9 @@ function AuthenticatedApp() {
       {/* View Content */}
       <div className="h-full overflow-y-auto overflow-x-hidden">
         {viewMode === 'profile' && (
-          <ProfileCard
+          <ProfileTab
             user={user!}
             userProfile={userProfile}
-            onAvatarUpload={(url) => {
-              setUserProfile((prev: any) => prev ? { ...prev, avatar_url: url } : null);
-            }}
             onProfileUpdate={async () => {
               const { data } = await supabase
                 .from('profiles')
