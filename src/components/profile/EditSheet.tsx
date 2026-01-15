@@ -75,19 +75,21 @@ export function EditSheet({
         setYear(selectedYear);
     };
 
-    // Handle Trait selection with FIFO rotation (max 3)
+    // Handle Trait selection with toggle behavior (max 3)
     const handleTraitClick = (trait: string) => {
         triggerHaptic();
 
-        // If already selected, do nothing (can't deselect in FIFO mode)
-        if (traits.includes(trait)) return;
+        // If already selected, deselect it
+        if (traits.includes(trait)) {
+            setTraits(traits.filter(t => t !== trait));
+            return;
+        }
 
-        if (traits.length >= 3) {
-            // Remove oldest (first in array), add new at end
-            setTraits([...traits.slice(1), trait]);
-        } else {
+        // If not selected and we have room, add it
+        if (traits.length < 3) {
             setTraits([...traits, trait]);
         }
+        // If at max (3), do nothing - user must deselect one first
     };
 
     // Handle Image selection
@@ -203,7 +205,7 @@ export function EditSheet({
                         })}
                     </div>
                     <p style={{ fontSize: '12px', color: 'var(--tg-theme-hint-color)', marginTop: '8px' }}>
-                        {traits.length}/3 selected. Selecting more will replace the oldest.
+                        {traits.length}/3 selected. Tap to select or deselect.
                     </p>
                 </div>
 
