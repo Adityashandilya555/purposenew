@@ -1,64 +1,67 @@
 -- ============================================================================
--- DEBUG & FIX SCRIPT: Profile UPDATE Issues
+-- COMPLETE FIX: Drop ALL policies and recreate properly
 -- ============================================================================
--- Run this in Supabase SQL Editor to diagnose and fix profile update issues
--- ============================================================================
-
--- STEP 1: Check if profiles table exists and has correct columns
-SELECT column_name, data_type, column_default 
-FROM information_schema.columns 
-WHERE table_name = 'profiles' AND table_schema = 'public';
-
--- STEP 2: Check current RLS policies on profiles table
-SELECT 
-    policyname, 
-    permissive, 
-    roles, 
-    cmd, 
-    qual, 
-    with_check 
-FROM pg_policies 
-WHERE tablename = 'profiles';
-
--- STEP 3: Check if your user has a profile
--- Replace YOUR_USER_ID with actual user ID
--- SELECT * FROM public.profiles WHERE id = 'YOUR_USER_ID';
-
--- ============================================================================
--- FIX 1: Drop and recreate UPDATE policy with simpler syntax
+-- Run this ENTIRE script in Supabase SQL Editor
 -- ============================================================================
 
-DROP POLICY IF EXISTS "Users can update their own profile" ON public.profiles;
+-- Step 1: Drop ALL existing policies on profiles (run this first!)
+DO $$
+DECLARE
+    policy_record RECORD;
+BEGIN
+    FOR policy_record IN
+        SELECT policyname FROM pg_policies WHERE tablename = 'profiles' AND schemaname = 'public'
+    LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I ON public.profiles', policy_record.policyname);
+        RAISE NOTICE 'Dropped policy: %', policy_record.policyname;
+    END LOOP;
+END $$;
 
-CREATE POLICY "Users can update own profile"
+-- Step 2: Verify RLS is enabled
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+-- Step 3: Create fresh policies with correct syntax
+
+-- SELECT: Anyone can view profiles
+CREATE POLICY "profiles_select_all"
+ON public.profiles
+FOR SELECT
+TO public
+USING (true);
+
+-- INSERT: Authenticated users can insert their own profile
+CREATE POLICY "profiles_insert_own"
+ON public.profiles
+FOR INSERT
+TO authenticated
+WITH CHECK (id = auth.uid());
+
+-- UPDATE: Authenticated users can update their own profile
+CREATE POLICY "profiles_update_own"
 ON public.profiles
 FOR UPDATE
 TO authenticated
 USING (id = auth.uid())
 WITH CHECK (id = auth.uid());
 
--- ============================================================================
--- FIX 2: Ensure INSERT policy allows upserts
--- ============================================================================
-
-DROP POLICY IF EXISTS "Users can insert their own profile" ON public.profiles;
-
-CREATE POLICY "Users can insert own profile"
+-- DELETE: Authenticated users can delete their own profile
+CREATE POLICY "profiles_delete_own"
 ON public.profiles
-FOR INSERT
+FOR DELETE
 TO authenticated
-WITH CHECK (id = auth.uid());
+USING (id = auth.uid());
 
--- ============================================================================
--- FIX 3: Grant explicit permissions
--- ============================================================================
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
+-- Step 4: Grant permissions
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT SELECT ON public.profiles TO anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
 
--- ============================================================================
--- VERIFICATION: Test that policies are working
--- ============================================================================
-
--- After running, check policies again:
-SELECT policyname, cmd, roles FROM pg_policies WHERE tablename = 'profiles';
+-- Step 5: Verify policies are correctly set
+SELECT 
+    policyname,
+    cmd,
+    roles,
+    qual,
+    with_check
+FROM pg_policies
+WHERE tablename = 'profiles' AND schemaname = 'public';

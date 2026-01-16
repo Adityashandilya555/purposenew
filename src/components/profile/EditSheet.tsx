@@ -48,7 +48,7 @@ export function EditSheet({
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    // Reset form data when opened
+    // Reset form data when sheet opens (not on every render)
     useEffect(() => {
         if (open) {
             setName(initialData.name);
@@ -58,7 +58,8 @@ export function EditSheet({
             setImageFile(null);
             setImagePreview(null);
         }
-    }, [open, initialData]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open]); // Only depend on 'open' - initialData is read when sheet opens
 
     // Haptic feedback helper
     const triggerHaptic = () => {
