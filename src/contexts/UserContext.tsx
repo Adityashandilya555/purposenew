@@ -5,6 +5,7 @@
  * 
  * Features:
  * - Profile data loaded once at app launch and persisted globally
+ * - localStorage caching with stale-while-revalidate pattern
  * - Real-time updates via Supabase channel subscription
  * - Optimistic UI updates when saving profile changes
  * - Tab switching doesn't trigger re-fetches
@@ -26,6 +27,16 @@ export interface UserProfile {
     avatar_url: string | null;
     created_at: string;
     updated_at: string;
+}
+
+// Cache configuration
+const CACHE_KEY = 'purpose_user_profile';
+const CACHE_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+interface CachedProfile {
+    profile: UserProfile;
+    userId: string;
+    timestamp: number;
 }
 
 // Default profile for new users
@@ -63,6 +74,57 @@ const UserContext = createContext<UserContextType>({
 
 export const useUser = () => useContext(UserContext);
 
+// ============================================================================
+// Cache Utilities
+// ============================================================================
+
+function getCachedProfile(userId: string): UserProfile | null {
+    try {
+        const cached = localStorage.getItem(CACHE_KEY);
+        if (!cached) return null;
+
+        const parsed: CachedProfile = JSON.parse(cached);
+
+        // Validate cache: same user and not expired
+        if (parsed.userId !== userId) return null;
+        if (Date.now() - parsed.timestamp > CACHE_EXPIRY_MS) {
+            localStorage.removeItem(CACHE_KEY);
+            return null;
+        }
+
+        console.log('Using cached profile (stale-while-revalidate)');
+        return parsed.profile;
+    } catch (error) {
+        console.error('Cache read error:', error);
+        return null;
+    }
+}
+
+function setCachedProfile(userId: string, profile: UserProfile): void {
+    try {
+        const cacheData: CachedProfile = {
+            profile,
+            userId,
+            timestamp: Date.now(),
+        };
+        localStorage.setItem(CACHE_KEY, JSON.stringify(cacheData));
+    } catch (error) {
+        console.error('Cache write error:', error);
+    }
+}
+
+function clearCachedProfile(): void {
+    try {
+        localStorage.removeItem(CACHE_KEY);
+    } catch (error) {
+        console.error('Cache clear error:', error);
+    }
+}
+
+// ============================================================================
+// UserProvider Component
+// ============================================================================
+
 export function UserProvider({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<Session | null>(null);
     const [user, setUser] = useState<User | null>(null);
@@ -98,9 +160,16 @@ export function UserProvider({ children }: { children: ReactNode }) {
                     .single();
 
                 if (createError) throw createError;
+
+                // Cache the new profile
+                if (createdProfile) {
+                    setCachedProfile(userId, createdProfile);
+                }
                 return createdProfile;
             }
 
+            // Cache the fetched profile
+            setCachedProfile(userId, data);
             return data;
         } catch (error) {
             console.error('Error fetching profile:', error);
@@ -127,7 +196,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
                 },
                 (payload) => {
                     console.log('Profile updated via realtime:', payload);
-                    setProfile(payload.new as UserProfile);
+                    const updatedProfile = payload.new as UserProfile;
+                    setProfile(updatedProfile);
+                    // Update cache on realtime changes
+                    setCachedProfile(userId, updatedProfile);
                 }
             )
             .subscribe();
@@ -154,12 +226,27 @@ export function UserProvider({ children }: { children: ReactNode }) {
                 setUser(initialSession?.user ?? null);
 
                 if (initialSession?.user) {
-                    // Fetch profile
-                    const userProfile = await fetchProfile(initialSession.user.id);
-                    if (mounted) {
-                        setProfile(userProfile);
+                    const userId = initialSession.user.id;
+
+                    // STALE-WHILE-REVALIDATE PATTERN:
+                    // 1. Show cached data immediately (if available)
+                    const cachedProfile = getCachedProfile(userId);
+                    if (cachedProfile && mounted) {
+                        console.log('Displaying cached profile instantly');
+                        setProfile(cachedProfile);
+                        setIsLoading(false); // Instant display!
+                    }
+
+                    // 2. Fetch fresh data in background
+                    const freshProfile = await fetchProfile(userId);
+                    if (mounted && freshProfile) {
+                        // Update if different from cache
+                        if (JSON.stringify(freshProfile) !== JSON.stringify(cachedProfile)) {
+                            console.log('Updating with fresh profile data');
+                            setProfile(freshProfile);
+                        }
                         // Setup realtime subscription
-                        setupRealtimeSubscription(initialSession.user.id);
+                        setupRealtimeSubscription(userId);
                     }
                 }
             } catch (error) {
@@ -181,13 +268,23 @@ export function UserProvider({ children }: { children: ReactNode }) {
             setUser(newSession?.user ?? null);
 
             if (event === 'SIGNED_IN' && newSession?.user) {
-                const userProfile = await fetchProfile(newSession.user.id);
+                const userId = newSession.user.id;
+
+                // Try cache first
+                const cachedProfile = getCachedProfile(userId);
+                if (cachedProfile && mounted) {
+                    setProfile(cachedProfile);
+                }
+
+                // Then fetch fresh
+                const userProfile = await fetchProfile(userId);
                 if (mounted) {
                     setProfile(userProfile);
-                    setupRealtimeSubscription(newSession.user.id);
+                    setupRealtimeSubscription(userId);
                 }
             } else if (event === 'SIGNED_OUT') {
                 setProfile(null);
+                clearCachedProfile(); // Clear cache on sign out
                 if (realtimeChannel) {
                     supabase.removeChannel(realtimeChannel);
                     setRealtimeChannel(null);
@@ -221,6 +318,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
             updated_at: new Date().toISOString()
         };
         setProfile(updatedProfile);
+        setCachedProfile(user.id, updatedProfile); // Update cache optimistically
 
         try {
             const { error } = await supabase
@@ -238,6 +336,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
             // Rollback on error
             console.error('Profile update error:', error);
             setProfile(previousProfile);
+            setCachedProfile(user.id, previousProfile); // Rollback cache too
             toast.error(error.message || 'Failed to update profile');
             throw error;
         }
@@ -259,6 +358,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
             setSession(null);
             setUser(null);
             setProfile(null);
+            clearCachedProfile(); // Clear cache on sign out
             if (realtimeChannel) {
                 supabase.removeChannel(realtimeChannel);
                 setRealtimeChannel(null);
