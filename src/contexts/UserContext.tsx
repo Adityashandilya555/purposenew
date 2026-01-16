@@ -134,6 +134,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
     // Fetch profile from Supabase
     const fetchProfile = useCallback(async (userId: string): Promise<UserProfile | null> => {
+        console.log('[UserContext] fetchProfile called for userId:', userId);
         try {
             const { data, error } = await supabase
                 .from('profiles')
@@ -141,11 +142,13 @@ export function UserProvider({ children }: { children: ReactNode }) {
                 .eq('id', userId)
                 .maybeSingle();
 
+            console.log('[UserContext] fetchProfile result:', { data, error });
+
             if (error) throw error;
 
             if (!data) {
                 // Profile doesn't exist - create default one
-                console.log('Creating default profile for user:', userId);
+                console.log('[UserContext] Creating default profile for user:', userId);
                 const newProfile = {
                     id: userId,
                     ...DEFAULT_PROFILE,
@@ -158,6 +161,8 @@ export function UserProvider({ children }: { children: ReactNode }) {
                     .insert(newProfile)
                     .select()
                     .single();
+
+                console.log('[UserContext] Created profile:', { createdProfile, createError });
 
                 if (createError) throw createError;
 
@@ -172,7 +177,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
             setCachedProfile(userId, data);
             return data;
         } catch (error) {
-            console.error('Error fetching profile:', error);
+            console.error('[UserContext] Error fetching profile:', error);
             return null;
         }
     }, []);
@@ -305,7 +310,12 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
     // Update profile with optimistic UI
     const updateProfile = useCallback(async (newData: Partial<UserProfile>) => {
+        console.log('[UserContext] updateProfile called with:', newData);
+        console.log('[UserContext] Current user:', user?.id);
+        console.log('[UserContext] Current profile:', profile);
+
         if (!user || !profile) {
+            console.error('[UserContext] No user or profile!', { user: !!user, profile: !!profile });
             toast.error('No user logged in');
             return;
         }
@@ -317,24 +327,29 @@ export function UserProvider({ children }: { children: ReactNode }) {
             ...newData,
             updated_at: new Date().toISOString()
         };
+        console.log('[UserContext] Optimistic update:', updatedProfile);
         setProfile(updatedProfile);
         setCachedProfile(user.id, updatedProfile); // Update cache optimistically
 
         try {
-            const { error } = await supabase
+            console.log('[UserContext] Sending to Supabase...');
+            const { data, error } = await supabase
                 .from('profiles')
                 .update({
                     ...newData,
                     updated_at: new Date().toISOString(),
                 })
-                .eq('id', user.id);
+                .eq('id', user.id)
+                .select();
+
+            console.log('[UserContext] Supabase response:', { data, error });
 
             if (error) throw error;
 
             toast.success('Profile updated successfully!');
         } catch (error: any) {
             // Rollback on error
-            console.error('Profile update error:', error);
+            console.error('[UserContext] Profile update error:', error);
             setProfile(previousProfile);
             setCachedProfile(user.id, previousProfile); // Rollback cache too
             toast.error(error.message || 'Failed to update profile');
