@@ -27,12 +27,6 @@ import { StringsFeed, MentionsFeed } from './components/feed';
 import { ThreadRoomsList, ThreadSidebarData } from './components/threads';
 const ThreadViewPage = lazy(() => import('./components/threads/ThreadViewPage').then(m => ({ default: m.ThreadViewPage })));
 // Legacy personaConfigs removed - personas now come from DB events
-// Admin Portal
-import EventsListPage from './components/admin/EventsListPage';
-const EventEditorPage = lazy(() => import('./components/admin/EventEditorPage'));
-// Event System
-import { getActiveEvent, getEventPersonas, StartupEvent, EventPersona } from './lib/eventService';
-import { EventChatInterface } from './components/events/EventChatInterface';
 
 type ViewMode = 'profile' | 'purpose' | 'feed' | 'profileVisitor' | 'admin';
 type ProfileTab = 'threads' | 'wall' | 'connections';
@@ -131,12 +125,7 @@ function AuthenticatedApp() {
   const [threadSidebarData, setThreadSidebarData] = useState<ThreadSidebarData | null>(null);
   // Admin: which event is being edited
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
-  // Event mode state
-  const [activeEvent, setActiveEvent] = useState<StartupEvent | null>(null);
-  const [eventPersonas, setEventPersonas] = useState<EventPersona[]>([]);
-  const [eventMode, setEventMode] = useState(false);
-  // Post-event custom room navigation
-  const [initialCustomRoomId, setInitialCustomRoomId] = useState<string | null>(null);
+
 
   // Fetch user profile on mount (personas are now managed per-session in useUnifiedChat)
   // No longer fetching from user_unlocked_personas table
@@ -160,24 +149,7 @@ function AuthenticatedApp() {
     // Mark loading complete (personas are managed per-session now)
     setLoadingPersonas(false);
 
-    // Check for active event
-    const checkActiveEvent = async () => {
-      const event = await getActiveEvent();
-      if (event && !cancelled) {
-        setActiveEvent(event);
-        const personas = await getEventPersonas(event.id);
-        if (!cancelled) {
-          setEventPersonas(personas);
-          setEventMode(true);
-        }
-      } else if (!cancelled) {
-        // No event found - clear the state
-        setActiveEvent(null);
-        setEventPersonas([]);
-        setEventMode(false);
-      }
-    };
-    checkActiveEvent();
+
 
     return () => { cancelled = true; };
   }, [user]);
@@ -272,77 +244,12 @@ function AuthenticatedApp() {
         )}
 
         {viewMode === 'purpose' && (
-          <div className="h-full">
-            {/* Event Mode: Show EventChatInterface when an event is active */}
-            {eventMode && activeEvent && activeEvent.status !== 'ended' && eventPersonas.length > 0 ? (
-              <EventChatInterface
-                event={activeEvent}
-                personas={eventPersonas}
-                onComplete={(sessionId, extractedParams, assignedRoomId, threadRoomId, isSoloRoom) => {
-                  logger.debug('Event completed:', { sessionId, assignedRoomId, threadRoomId, isSoloRoom });
-                  // Don't auto-navigate - user will click "Join Room" button
-                }}
-                onJoinRoom={(threadRoomId, customRoomId) => {
-                  logger.debug('Joining room:', { threadRoomId, customRoomId });
-                  // Navigate to thread and set the custom room to highlight
-                  setViewMode('feed');
-                  setSelectedThread(threadRoomId);
-                  setInitialCustomRoomId(customRoomId);
-                  // Exit event mode after joining
-                  setEventMode(false);
-                }}
-              />
-            ) : eventMode && activeEvent && activeEvent.status === 'ended' ? (
-              /* Event Ended: Show View Thread option */
-              <div className="flex flex-col items-center justify-center h-full p-8">
-                <div className="bg-slate-800/50 border border-orange-500/30 rounded-2xl p-8 max-w-md text-center">
-                  <div className="text-4xl mb-4">🏁</div>
-                  <h2 className="text-xl font-semibold text-white mb-2">Event Has Ended</h2>
-                  <p className="text-gray-400 mb-2">
-                    <span className="text-orange-400 font-medium">{activeEvent.event_name}</span>
-                  </p>
-                  <p className="text-gray-400 mb-6">
-                    This event has concluded. {activeEvent.thread_room_id ? 'You can still view the discussions from this event.' : 'Check back for future events!'}
-                  </p>
-                  {activeEvent.thread_room_id ? (
-                    <button
-                      onClick={() => {
-                        // Navigate to the thread room
-                        setViewMode('feed');
-                        // Could add navigation to specific thread room here
-                      }}
-                      className="px-6 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors"
-                    >
-                      View Thread Discussions
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => setViewMode('feed')}
-                      className="px-6 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors"
-                    >
-                      Browse Threads
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              /* No Active Event: Show waiting message */
-              <div className="flex flex-col items-center justify-center h-full p-8">
-                <div className="bg-slate-800/50 border border-slate-700 rounded-2xl p-8 max-w-md text-center">
-                  <div className="text-4xl mb-4">🎯</div>
-                  <h2 className="text-xl font-semibold text-white mb-2">No Active Event</h2>
-                  <p className="text-gray-400 mb-6">
-                    There's no event running right now. Check back soon or contact the admin to start an event.
-                  </p>
-                  <button
-                    onClick={() => setViewMode('feed')}
-                    className="px-6 py-2 bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors"
-                  >
-                    Browse Threads
-                  </button>
-                </div>
-              </div>
-            )}
+          <div className="h-full flex items-center justify-center">
+            <div className="text-center p-8">
+              <div className="text-4xl mb-4">🎯</div>
+              <h2 className="text-xl font-semibold text-white mb-2">Coming Soon</h2>
+              <p className="text-gray-400">The Persona feature is being redesigned.</p>
+            </div>
           </div>
         )}
 
@@ -353,10 +260,8 @@ function AuthenticatedApp() {
               <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
                 <ThreadViewPage
                   threadId={selectedThread}
-                  initialCustomRoomId={initialCustomRoomId}
                   onBack={() => {
                     setSelectedThread(null);
-                    setInitialCustomRoomId(null);
                   }}
                   onViewProfile={(userId) => {
                     setViewingProfileUserId(userId);
@@ -426,21 +331,7 @@ function AuthenticatedApp() {
           </Suspense>
         )}
 
-        {viewMode === 'admin' && (
-          <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
-            {editingEventId ? (
-              <EventEditorPage
-                eventId={editingEventId}
-                onBack={() => setEditingEventId(null)}
-              />
-            ) : (
-              <EventsListPage
-                onBack={() => setViewMode('profile')}
-                onEditEvent={(id) => setEditingEventId(id)}
-              />
-            )}
-          </Suspense>
-        )}
+
       </div>
 
       {/* Logout Confirmation Dialog */}

@@ -17,8 +17,7 @@ import { getThreadRoom, getThreadWithDetails, ThreadRoomWithDetails, getThreadCo
 import { ThreadPoll as PollData, getThreadPolls, createPoll, subscribeToPolls } from '../../lib/threadPollService';
 import { getUserColor } from '../../lib/stringsService';
 import { getThreadViewStyles, getVibrantHashtagStyles, getHashtagColor, ThreadColorScheme } from '../../lib/threadColors';
-import { getThreadAISummary, toThreadSummaryResponse, getTopContributors, TopContributor, RefinementContributor, awardContributorPoints, detectInsightResponse, checkFirstResponder, deductContributorPointsWithPenalty, ContributionType } from '../../lib/threadAIService';
-import { ThreadSummaryResponse } from '../../lib/gemini';
+import { getThreadAISummary, toThreadSummaryResponse, getTopContributors, TopContributor, RefinementContributor, awardContributorPoints, detectInsightResponse, checkFirstResponder, deductContributorPointsWithPenalty, ContributionType, ThreadSummaryResponse } from '../../lib/threadAIService';
 import { parseMentions, findUsersByNames, createMentions } from '../../lib/mentionsService';
 import { MentionInput } from '../ui/MentionInput';
 import { ThreadPoll } from './ThreadPoll';

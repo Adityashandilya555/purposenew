@@ -1,13 +1,28 @@
-/**
- * Thread AI Service
- * 
- * Manages stable AI summaries (cached conclusions) and contributor points.
- * AI summaries persist in the database instead of regenerating on each page load.
- */
-
 import { supabase } from './supabase';
-import { generateThreadSummary, ThreadSummaryResponse } from './gemini';
 import { logger } from './logger';
+
+// Stub type and function - Gemini AI has been removed
+export interface ThreadSummaryResponse {
+    overallTheme: string;
+    keyInsights: string[];
+    discussionPrompts: string[];
+    engagementLevel: 'hot' | 'thinking' | 'insightful';
+    disagreements?: string[];
+    unresolvedTensions?: string[];
+}
+
+async function generateThreadSummary(
+    _threadTitle: string,
+    _sourceStrings: { title: string; content: string }[]
+): Promise<ThreadSummaryResponse> {
+    // AI generation has been removed - return placeholder
+    return {
+        overallTheme: 'Community discussion on this topic',
+        keyInsights: ['Join the discussion to share your perspective'],
+        discussionPrompts: ['What are your thoughts on this topic?'],
+        engagementLevel: 'thinking',
+    };
+}
 
 // =============================================================================
 // TYPES

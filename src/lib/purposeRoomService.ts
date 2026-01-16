@@ -5,8 +5,14 @@
  */
 
 import { supabase } from './supabase';
-import { ChatMessage } from './gemini';
 import { logger } from './logger';
+
+// Local type definition - gemini.ts has been removed
+export interface ChatMessage {
+    role: 'user' | 'assistant';
+    content: string;
+    personaId?: string;
+}
 
 /**
  * Save a room to prevent it from being deleted on logout
