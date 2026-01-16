@@ -35,6 +35,10 @@ declare global {
                 // Share
                 shareUrl?: (url: string, text?: string) => void;
 
+                // Link navigation
+                openTelegramLink?: (url: string) => void;
+                openLink?: (url: string, options?: { try_instant_view?: boolean }) => void;
+
                 // Theme
                 themeParams?: {
                     bg_color?: string;

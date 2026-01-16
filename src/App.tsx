@@ -17,6 +17,7 @@ import { ProfilePictureUpload } from './components/wall/ProfilePictureUpload';
 import { ProfileTab } from './components/profile';
 import { NotificationsDropdown } from './components/notifications';
 import { SocialCardLayout } from './components/layout';
+import { PersonaTab } from './components/tabs';
 import type { TabType } from './components/navigation';
 
 // Lazy-loaded heavy routes for code splitting
@@ -244,13 +245,7 @@ function AuthenticatedApp() {
         )}
 
         {viewMode === 'purpose' && (
-          <div className="h-full flex items-center justify-center">
-            <div className="text-center p-8">
-              <div className="text-4xl mb-4">🎯</div>
-              <h2 className="text-xl font-semibold text-white mb-2">Coming Soon</h2>
-              <p className="text-gray-400">The Persona feature is being redesigned.</p>
-            </div>
-          </div>
+          <PersonaTab />
         )}
 
         {viewMode === 'feed' && (
