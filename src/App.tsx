@@ -4,6 +4,7 @@ import { Users, MessageCircle, Share2, Bookmark, TrendingUp, Search, Home, LogOu
 import { Input } from './components/ui/input';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { UserProvider, useUser } from './contexts/UserContext';
 import { SessionTagsProvider } from './contexts/SessionTagsContext';
 import SignIn from './components/auth/SignIn';
 import SignUp from './components/auth/SignUp';
@@ -265,20 +266,6 @@ function AuthenticatedApp() {
       <div className="h-full overflow-y-auto overflow-x-hidden">
         {viewMode === 'profile' && (
           <ProfileTab
-            userId={user!.id}
-            userProfile={userProfile}
-            onProfileUpdate={() => {
-              // Refresh user profile
-              const fetchProfile = async () => {
-                const { data } = await supabase
-                  .from('profiles')
-                  .select('*')
-                  .eq('id', user!.id)
-                  .maybeSingle();
-                setUserProfile(data);
-              };
-              fetchProfile();
-            }}
             onSignOut={() => setShowLogoutDialog(true)}
           />
         )}
@@ -511,9 +498,11 @@ function AuthWrapper() {
 export default function App() {
   return (
     <AuthProvider>
-      <SessionTagsProvider>
-        <AuthWrapper />
-      </SessionTagsProvider>
+      <UserProvider>
+        <SessionTagsProvider>
+          <AuthWrapper />
+        </SessionTagsProvider>
+      </UserProvider>
     </AuthProvider>
   );
 }

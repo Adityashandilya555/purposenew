@@ -2,15 +2,16 @@
  * ProfileTab.tsx
  * 
  * Native-Grade Profile component for Telegram Mini App.
- * Uses Telegram theme CSS variables for consistent theming.
- * Implements proper scroll physics and safe area handling.
+ * Uses UserContext for global profile state.
+ * No local fetching - profile is persisted globally.
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Loader2, LogOut } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { toast } from 'sonner';
 import { EditSheet } from './EditSheet';
+import { useUser } from '../../contexts/UserContext';
 import '../../styles/native-overrides.css';
 import '../../types/telegram.d';
 
@@ -26,37 +27,13 @@ const AVAILABLE_TRAITS = [
 const YEAR_OPTIONS = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
 
 interface ProfileTabProps {
-    userId: string;
-    userProfile: any;
-    onProfileUpdate: () => void;
     onSignOut: () => void;
 }
 
-export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: ProfileTabProps) {
+export function ProfileTab({ onSignOut }: ProfileTabProps) {
+    const { user, profile, updateProfile, isLoading } = useUser();
     const [showEditSheet, setShowEditSheet] = useState(false);
     const [imageUploading, setImageUploading] = useState(false);
-
-    // Profile data state
-    const [profileData, setProfileData] = useState({
-        name: userProfile?.full_name || 'User',
-        year: userProfile?.year || '1st Year',
-        traits: userProfile?.tags?.slice(0, 3) || userProfile?.traits?.slice(0, 3) || [],
-        about: userProfile?.bio || 'Focused on growth, creativity, and meaningful collaboration.',
-        imageUrl: userProfile?.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800',
-    });
-
-    // Sync with userProfile when it updates
-    useEffect(() => {
-        if (userProfile) {
-            setProfileData({
-                name: userProfile.full_name || 'User',
-                year: userProfile.year || '1st Year',
-                traits: userProfile.tags?.slice(0, 3) || userProfile.traits?.slice(0, 3) || [],
-                about: userProfile.bio || 'Focused on growth, creativity, and meaningful collaboration.',
-                imageUrl: userProfile.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800',
-            });
-        }
-    }, [userProfile]);
 
     // Handle Telegram BackButton
     useEffect(() => {
@@ -115,15 +92,17 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
         about: string;
         imageFile?: File;
     }) => {
+        if (!user) return;
+
         try {
-            let imageUrl = profileData.imageUrl;
+            let imageUrl = profile?.avatar_url;
 
             // Upload new image if provided
             if (data.imageFile) {
                 setImageUploading(true);
                 try {
                     const fileExt = data.imageFile.name.split('.').pop();
-                    const fileName = `${userId}/avatar-${Date.now()}.${fileExt}`;
+                    const fileName = `${user.id}/avatar-${Date.now()}.${fileExt}`;
 
                     const { error: uploadError } = await supabase.storage
                         .from('avatars')
@@ -144,41 +123,37 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
                 }
             }
 
-            // Update profile in Supabase
-            // Note: new schema uses 'traits' column, old schema used 'tags'
-            const updateData = {
+            // Update profile via context (handles optimistic update and Supabase)
+            await updateProfile({
                 full_name: data.name,
                 year: data.year,
                 traits: data.traits,
                 bio: data.about,
                 avatar_url: imageUrl,
-                updated_at: new Date().toISOString(),
-            };
-
-            const { error } = await supabase
-                .from('profiles')
-                .update(updateData)
-                .eq('id', userId);
-
-            if (error) throw error;
-
-            // Update local state
-            setProfileData({
-                name: data.name,
-                year: data.year,
-                traits: data.traits,
-                about: data.about,
-                imageUrl,
             });
 
-            toast.success('Profile updated successfully!');
             setShowEditSheet(false);
-            onProfileUpdate();
         } catch (error: any) {
             console.error('Profile save error:', error);
-            toast.error(error.message || 'Failed to update profile');
+            // Error toast is already shown by updateProfile
         }
     };
+
+    // Loading state
+    if (isLoading) {
+        return (
+            <div className="native-profile-container" style={{ justifyContent: 'center', alignItems: 'center' }}>
+                <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--tg-theme-button-color)' }} />
+            </div>
+        );
+    }
+
+    // Derive display values from profile
+    const displayName = profile?.full_name || 'User';
+    const displayYear = profile?.year || '1st Year';
+    const displayTraits = profile?.traits || [];
+    const displayBio = profile?.bio || 'Focused on growth, creativity, and meaningful collaboration.';
+    const displayImage = profile?.avatar_url || 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800';
 
     return (
         <div className="native-profile-container">
@@ -187,7 +162,7 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
                 {/* Image Section */}
                 <div className="native-profile-image">
                     <img
-                        src={profileData.imageUrl}
+                        src={displayImage}
                         alt="Profile"
                     />
                 </div>
@@ -197,17 +172,17 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
                     {/* Name */}
                     <div>
                         <h1 className="native-profile-name">
-                            {profileData.name}
+                            {displayName}
                         </h1>
                         <p className="native-profile-subtitle">
-                            {profileData.year} · Student
+                            {displayYear} · Student
                         </p>
                     </div>
 
                     {/* Trait Pills */}
-                    {profileData.traits.length > 0 && (
+                    {displayTraits.length > 0 && (
                         <div className="native-pill-grid">
-                            {profileData.traits.map((trait: string) => (
+                            {displayTraits.map((trait: string) => (
                                 <span key={trait} className="native-trait-pill">
                                     {trait}
                                 </span>
@@ -219,7 +194,7 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
                     <div>
                         <h2 className="native-profile-about-title">About Me</h2>
                         <p className="native-profile-about-text">
-                            {profileData.about}
+                            {displayBio}
                         </p>
                     </div>
 
@@ -260,10 +235,10 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
                 onClose={() => setShowEditSheet(false)}
                 onSave={handleSaveProfile}
                 initialData={{
-                    name: profileData.name,
-                    year: profileData.year,
-                    traits: profileData.traits,
-                    about: profileData.about,
+                    name: displayName,
+                    year: displayYear,
+                    traits: displayTraits,
+                    about: displayBio,
                 }}
                 availableTraits={AVAILABLE_TRAITS}
                 yearOptions={YEAR_OPTIONS}
@@ -273,4 +248,3 @@ export function ProfileTab({ userId, userProfile, onProfileUpdate, onSignOut }: 
 }
 
 export default ProfileTab;
-
