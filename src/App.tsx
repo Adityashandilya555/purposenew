@@ -111,7 +111,8 @@ const mockThreads: Thread[] = [
 // until the threads feature is fully implemented with database backing
 
 function AuthenticatedApp() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
+  const { signOut } = useUser();
   const [viewMode, setViewMode] = useState<ViewMode>('profile');
   const [searchQuery, setSearchQuery] = useState('');
   const [profileTab, setProfileTab] = useState<ProfileTab>('threads');

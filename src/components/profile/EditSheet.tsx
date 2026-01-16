@@ -269,6 +269,7 @@ export function EditSheet({
 
                 {/* Save Button */}
                 <button
+                    type="button"
                     onClick={handleSave}
                     disabled={saving}
                     className="native-save-btn"

@@ -201,12 +201,14 @@ export function ProfileTab({ onSignOut }: ProfileTabProps) {
                     {/* Action Buttons */}
                     <div style={{ display: 'flex', gap: '12px', marginTop: 'auto' }}>
                         <button
+                            type="button"
                             onClick={handleEdit}
                             className="native-action-btn native-action-btn--primary"
                         >
                             Edit
                         </button>
                         <button
+                            type="button"
                             onClick={handleShare}
                             className="native-action-btn native-action-btn--primary"
                         >
@@ -216,6 +218,7 @@ export function ProfileTab({ onSignOut }: ProfileTabProps) {
 
                     {/* Sign Out Button */}
                     <button
+                        type="button"
                         onClick={() => {
                             triggerHaptic();
                             onSignOut();
