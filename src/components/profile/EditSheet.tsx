@@ -168,6 +168,16 @@ export function EditSheet({
                         onChange={(e) => setName(e.target.value)}
                         className="native-edit-input"
                         placeholder="Enter your name"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="words"
+                        spellCheck={false}
+                        readOnly={false}
+                        inputMode="text"
+                        style={{
+                            WebkitUserSelect: 'text',
+                            userSelect: 'text',
+                        }}
                     />
                 </div>
 
@@ -218,6 +228,15 @@ export function EditSheet({
                         rows={3}
                         className="native-edit-textarea"
                         placeholder="Tell us about yourself..."
+                        autoComplete="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        readOnly={false}
+                        inputMode="text"
+                        style={{
+                            WebkitUserSelect: 'text',
+                            userSelect: 'text',
+                        }}
                     />
                 </div>
 
