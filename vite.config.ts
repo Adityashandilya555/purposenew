@@ -82,8 +82,6 @@ export default defineConfig({
           ],
           // Charts - heavy, only used in specific views
           'vendor-charts': ['recharts'],
-          // AI SDK
-          'vendor-ai': ['@google/generative-ai'],
           // Other utilities
           'vendor-utils': ['clsx', 'tailwind-merge', 'class-variance-authority', 'sonner'],
         }
