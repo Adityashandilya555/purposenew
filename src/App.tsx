@@ -1,7 +1,6 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect } from 'react';
 import { logger } from './lib/logger';
-import { Users, MessageCircle, Share2, Bookmark, TrendingUp, Search, Home, LogOut, Loader2, Star, Plus } from 'lucide-react';
-import { Input } from './components/ui/input';
+import { LogOut, Loader2 } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from './components/ui/alert-dialog';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { UserProvider, useUser } from './contexts/UserContext';
@@ -11,27 +10,16 @@ import SignUp from './components/auth/SignUp';
 import { supabase } from './lib/supabase';
 import { toast } from 'sonner';
 
-import { Feed } from './components/wall/Feed';
-import { ConnectionsFeed } from './components/wall/ConnectionsFeed';
-import { ProfilePictureUpload } from './components/wall/ProfilePictureUpload';
 import { ProfileTab } from './components/profile';
 import { NotificationsDropdown } from './components/notifications';
 import { SocialCardLayout } from './components/layout';
 import { PersonaTab } from './components/tabs';
 import type { TabType } from './components/navigation';
 
-// Lazy-loaded heavy routes for code splitting
-const ProfileVisitorView = lazy(() => import('./components/profile/ProfileVisitorView').then(m => ({ default: m.ProfileVisitorView })));
-
 import { logoutCleanup } from './lib/purposeRoomService';
-import { StringsFeed, MentionsFeed } from './components/feed';
-import { ThreadRoomsList, ThreadSidebarData } from './components/threads';
-const ThreadViewPage = lazy(() => import('./components/threads/ThreadViewPage').then(m => ({ default: m.ThreadViewPage })));
-// Legacy personaConfigs removed - personas now come from DB events
+// Feed/Threads/Strings removed - Mates tab Coming Soon
 
-type ViewMode = 'profile' | 'purpose' | 'feed' | 'profileVisitor' | 'admin';
-type ProfileTab = 'threads' | 'wall' | 'connections';
-type FeedTab = 'threads' | 'strings';
+type ViewMode = 'profile' | 'purpose' | 'feed';
 
 interface Thread {
   id: number;
@@ -109,23 +97,9 @@ function AuthenticatedApp() {
   const { user } = useAuth();
   const { signOut } = useUser();
   const [viewMode, setViewMode] = useState<ViewMode>('profile');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [profileTab, setProfileTab] = useState<ProfileTab>('threads');
-  const [feedTab, setFeedTab] = useState<FeedTab>('threads');
-  const [selectedThread, setSelectedThread] = useState<string | null>(null);
-  // Removed unused state: showCreateRoom, selectedConnections
   const [userProfile, setUserProfile] = useState<any>(null);
   const [showLogoutDialog, setShowLogoutDialog] = useState(false);
-  // Profile visitor view state
-  const [viewingProfileUserId, setViewingProfileUserId] = useState<string | null>(null);
-  // Unified chat state - replaces old room-based state
-  const [activePersonaId, setActivePersonaId] = useState('kai');
-  const [unlockedPersonas, setUnlockedPersonas] = useState<string[]>(['kai']);
   const [loadingPersonas, setLoadingPersonas] = useState(true);
-  // Thread sidebar data for left sidebar when viewing a thread
-  const [threadSidebarData, setThreadSidebarData] = useState<ThreadSidebarData | null>(null);
-  // Admin: which event is being edited
-  const [editingEventId, setEditingEventId] = useState<string | null>(null);
 
 
   // Fetch user profile on mount (personas are now managed per-session in useUnifiedChat)
@@ -184,18 +158,6 @@ function AuthenticatedApp() {
     }
   };
 
-  // Handle persona switch from sidebar
-  const handleSwitchPersona = (personaId: string) => {
-    if (unlockedPersonas.includes(personaId)) {
-      setActivePersonaId(personaId);
-    }
-  };
-
-  // Handle persona unlock (just updates local state - persistence now handled by useUnifiedChat)
-  const handleUnlockPersona = async (personaId: string) => {
-    if (unlockedPersonas.includes(personaId)) return;
-    setUnlockedPersonas(prev => [...prev, personaId]);
-  };
 
   // Simple handler for entering purpose mode
   const handlePurposeModeClick = () => {
@@ -223,10 +185,8 @@ function AuthenticatedApp() {
       case 'profile':
         return 'profile';
       case 'feed':
-      case 'profileVisitor':
         return 'mates';
       case 'purpose':
-      case 'admin':
         return 'persona';
       default:
         return 'profile';
@@ -249,81 +209,15 @@ function AuthenticatedApp() {
         )}
 
         {viewMode === 'feed' && (
-          <div className="max-w-4xl mx-auto p-4 md:p-8">
-            {/* Thread View Page - shown when a thread is selected */}
-            {selectedThread ? (
-              <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
-                <ThreadViewPage
-                  threadId={selectedThread}
-                  onBack={() => {
-                    setSelectedThread(null);
-                  }}
-                  onViewProfile={(userId) => {
-                    setViewingProfileUserId(userId);
-                    setViewMode('profileVisitor');
-                  }}
-                  onSidebarDataChange={setThreadSidebarData}
-                />
-              </Suspense>
-            ) : (
-              <>
-                {/* Filter Buttons */}
-                <div className="flex gap-2 mb-6 bg-white/5 backdrop-blur-sm rounded-full p-1.5 border border-white/10 w-fit">
-                  <button
-                    className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${feedTab === 'strings'
-                      ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                      : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    onClick={() => setFeedTab('strings')}
-                  >
-                    Strings
-                  </button>
-                  <button
-                    className={`px-6 py-2.5 rounded-full transition-all whitespace-nowrap ${feedTab === 'threads'
-                      ? 'bg-cyan-400 text-gray-900 shadow-lg shadow-cyan-400/30'
-                      : 'text-gray-400 hover:text-gray-200'
-                      }`}
-                    onClick={() => setFeedTab('threads')}
-                  >
-                    Threads
-                  </button>
-                </div>
-
-                <h2 className="text-2xl mb-6">{feedTab === 'threads' ? 'All Threads' : 'All Strings'}</h2>
-
-                {/* Strings Feed - Real-time from database */}
-                {feedTab === 'strings' && (
-                  <StringsFeed />
-                )}
-
-                {/* Threads - Real data from database */}
-                {feedTab === 'threads' && (
-                  <div className="space-y-4">
-                    <ThreadRoomsList
-                      onSelectThread={(threadId) => {
-                        setSelectedThread(threadId);
-                      }}
-                    />
-                  </div>
-                )}
-              </>
-            )}
+          <div className="native-profile-container">
+            <div className="native-profile-card" style={{ justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+              <div className="text-center p-8">
+                <div className="text-6xl mb-6">👥</div>
+                <h2 className="native-profile-name" style={{ marginBottom: '12px' }}>Mates Coming Soon</h2>
+                <p className="native-profile-subtitle">Connect with like-minded people</p>
+              </div>
+            </div>
           </div>
-        )}
-
-
-
-        {viewMode === 'profileVisitor' && viewingProfileUserId && (
-          <Suspense fallback={<div className="flex items-center justify-center h-64"><Loader2 className="w-8 h-8 animate-spin text-cyan-400" /></div>}>
-            <ProfileVisitorView
-              userId={viewingProfileUserId}
-              currentUserId={user?.id || null}
-              onBack={() => {
-                setViewingProfileUserId(null);
-                setViewMode('feed');
-              }}
-            />
-          </Suspense>
         )}
 
 

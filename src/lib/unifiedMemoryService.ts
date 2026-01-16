@@ -6,7 +6,10 @@
  */
 
 import { supabase } from './supabase';
-import { PERSONA_METADATA } from './personaConfigs';
+
+// Persona metadata stub - original persona system has been removed
+// This is kept for backward compatibility with legacy functions
+const PERSONA_METADATA: Record<string, { name: string }> = {};
 
 export interface MemoryContext {
     sessionId: string;       // Changed from roomId
