@@ -54,6 +54,10 @@ declare global {
                 viewportHeight?: number;
                 viewportStableHeight?: number;
 
+                // Add to Home Screen (Bot API 8.0+)
+                addToHomeScreen?: () => void;
+                checkHomeScreenStatus?: (callback: (status: 'unsupported' | 'unknown' | 'missed' | 'added') => void) => void;
+
                 // Ready state
                 ready?: () => void;
                 isExpanded?: boolean;

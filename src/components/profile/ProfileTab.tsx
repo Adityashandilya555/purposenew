@@ -7,7 +7,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { Loader2, LogOut } from 'lucide-react';
+import { Loader2, LogOut, Smartphone } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { toast } from 'sonner';
 import { EditSheet } from './EditSheet';
@@ -34,6 +34,7 @@ export function ProfileTab({ onSignOut }: ProfileTabProps) {
     const { user, profile, updateProfile, isLoading } = useUser();
     const [showEditSheet, setShowEditSheet] = useState(false);
     const [imageUploading, setImageUploading] = useState(false);
+    const [canAddToHomeScreen, setCanAddToHomeScreen] = useState(false);
 
     // Handle Telegram BackButton
     useEffect(() => {
@@ -49,6 +50,17 @@ export function ProfileTab({ onSignOut }: ProfileTabProps) {
             tg.BackButton?.hide();
         }
     }, [showEditSheet]);
+
+    // Check Add to Home Screen status
+    useEffect(() => {
+        const tg = window.Telegram?.WebApp;
+        if (!tg?.checkHomeScreenStatus) return;
+
+        tg.checkHomeScreenStatus((status) => {
+            // Show button if status is 'missed' or 'unknown'
+            setCanAddToHomeScreen(status === 'missed' || status === 'unknown');
+        });
+    }, []);
 
     // Haptic feedback helper
     const triggerHaptic = () => {
@@ -75,6 +87,20 @@ export function ProfileTab({ onSignOut }: ProfileTabProps) {
             }
         } catch (error) {
             console.error('Share error:', error);
+        }
+    };
+
+    // Handle Add to Home Screen
+    const handleAddToHomeScreen = () => {
+        triggerHaptic();
+        const tg = window.Telegram?.WebApp;
+        if (tg?.addToHomeScreen) {
+            tg.addToHomeScreen();
+            toast.success('Adding to home screen...');
+            // Hide button after prompt
+            setCanAddToHomeScreen(false);
+        } else {
+            toast.error('Add to Home Screen not supported');
         }
     };
 
@@ -215,6 +241,19 @@ export function ProfileTab({ onSignOut }: ProfileTabProps) {
                             Share
                         </button>
                     </div>
+
+                    {/* Add to Home Screen Button */}
+                    {canAddToHomeScreen && (
+                        <button
+                            type="button"
+                            onClick={handleAddToHomeScreen}
+                            className="native-action-btn native-action-btn--secondary"
+                            style={{ marginTop: '8px' }}
+                        >
+                            <Smartphone style={{ width: '18px', height: '18px' }} />
+                            Add to Home Screen
+                        </button>
+                    )}
 
                     {/* Sign Out Button */}
                     <button
