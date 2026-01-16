@@ -194,8 +194,14 @@
     border-radius: 12px;
     font-size: 16px;
     outline: none;
+    box-sizing: border-box;
+
+    /* Critical for Telegram WebView - allow text input */
     -webkit-user-select: text;
     user-select: text;
+    touch-action: manipulation;
+    pointer-events: auto;
+    caret-color: var(--tg-theme-button-color);
 }
 
 .native-edit-input::placeholder {
@@ -217,8 +223,14 @@
     outline: none;
     resize: none;
     font-family: inherit;
+    box-sizing: border-box;
+
+    /* Critical for Telegram WebView - allow text input */
     -webkit-user-select: text;
     user-select: text;
+    touch-action: manipulation;
+    pointer-events: auto;
+    caret-color: var(--tg-theme-button-color);
 }
 
 .native-edit-textarea::placeholder {
