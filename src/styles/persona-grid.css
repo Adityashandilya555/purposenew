@@ -15,6 +15,9 @@
     padding: 16px;
     /* Single column on mobile for larger cards */
     grid-template-columns: 1fr;
+    /* Ensure full width */
+    width: 100%;
+    box-sizing: border-box;
 }
 
 @media (min-width: 480px) {
