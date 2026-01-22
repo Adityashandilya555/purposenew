@@ -1,62 +1,53 @@
 /**
  * persona-grid.css
  * 
- * Styles for Character.ai-style persona card grid.
- * Mobile-first responsive design with gradient overlays.
+ * Native-Grade Telegram Mini App styles for persona grid.
+ * Uses TMA CSS variables and native container patterns.
  */
 
 /* ============================================================================
-   PERSONA GRID CONTAINER
+   PERSONA GRID CONTAINER - Using Native TMA Layout
    ============================================================================ */
 
 .persona-grid {
     display: grid;
-    gap: 12px;
+    gap: 16px;
     padding: 16px;
-    grid-template-columns: repeat(2, 1fr);
-    /* Default: 2 columns for mobile */
+    /* Single column on mobile for larger cards */
+    grid-template-columns: 1fr;
 }
 
 @media (min-width: 480px) {
     .persona-grid {
         grid-template-columns: repeat(2, 1fr);
-        /* Tablet: 2 columns */
-    }
-}
-
-@media (min-width: 768px) {
-    .persona-grid {
-        grid-template-columns: repeat(3, 1fr);
-        /* Desktop: 3 columns */
-        gap: 16px;
     }
 }
 
 /* ============================================================================
-   PERSONA CARD
+   PERSONA CARD - Large, Full-Width Native Cards
    ============================================================================ */
 
 .persona-card {
     position: relative;
-    aspect-ratio: 3 / 4;
-    border-radius: 16px;
+    /* Taller aspect ratio for better visibility */
+    aspect-ratio: 4 / 5;
+    min-height: 280px;
+    border-radius: 20px;
     overflow: hidden;
     cursor: pointer;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
     -webkit-tap-highlight-color: transparent;
-    background-color: var(--tg-theme-secondary-bg-color);
+
+    /* Use Telegram theme for background */
+    background-color: var(--tg-theme-bg-color);
 }
 
 .persona-card:active {
-    transform: scale(0.97);
+    transform: scale(0.98);
 }
 
-.persona-card:hover {
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
-}
-
-/* Background image */
+/* Background image - full bleed */
 .persona-card__image {
     position: absolute;
     inset: 0;
@@ -65,14 +56,14 @@
     object-fit: cover;
 }
 
-/* Gradient overlay */
+/* Stronger gradient overlay for better text readability */
 .persona-card__overlay {
     position: absolute;
     inset: 0;
     background: linear-gradient(to top,
-            rgba(0, 0, 0, 0.95) 0%,
-            rgba(0, 0, 0, 0.5) 40%,
-            rgba(0, 0, 0, 0.2) 70%,
+            rgba(0, 0, 0, 0.9) 0%,
+            rgba(0, 0, 0, 0.6) 35%,
+            rgba(0, 0, 0, 0.2) 60%,
             transparent 100%);
 }
 
@@ -83,46 +74,48 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 48px;
+    font-size: 64px;
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.9);
+    color: rgba(255, 255, 255, 0.95);
 }
 
-/* Content positioned at bottom */
+/* Content at bottom with more padding */
 .persona-card__content {
     position: absolute;
     bottom: 0;
     left: 0;
     right: 0;
-    padding: 16px;
+    padding: 20px;
     z-index: 2;
 }
 
 .persona-card__name {
-    font-size: 18px;
+    font-size: 22px;
     font-weight: 700;
     color: #ffffff;
-    margin: 0 0 4px 0;
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+    margin: 0 0 6px 0;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 
 .persona-card__tagline {
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.7);
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.85);
     margin: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
 
 /* ============================================================================
-   LOADING SKELETON
+   LOADING SKELETON - Native Feel
    ============================================================================ */
 
 .persona-skeleton {
     position: relative;
-    aspect-ratio: 3 / 4;
-    border-radius: 16px;
+    aspect-ratio: 4 / 5;
+    min-height: 280px;
+    border-radius: 20px;
     overflow: hidden;
     background: var(--tg-theme-secondary-bg-color);
 }
@@ -149,22 +142,22 @@
 }
 
 /* ============================================================================
-   GRID HEADER
+   GRID HEADER - Native Typography
    ============================================================================ */
 
 .persona-grid-header {
-    padding: 16px 16px 0;
+    padding: 20px 16px 8px;
 }
 
 .persona-grid-title {
-    font-size: 24px;
-    font-weight: 700;
+    font-size: 28px;
+    font-weight: 800;
     color: var(--tg-theme-text-color);
-    margin: 0 0 4px 0;
+    margin: 0 0 6px 0;
 }
 
 .persona-grid-subtitle {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--tg-theme-hint-color);
     margin: 0;
 }
@@ -178,24 +171,25 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 48px 24px;
+    padding: 60px 24px;
     text-align: center;
+    min-height: 60vh;
 }
 
 .persona-empty-state__icon {
-    font-size: 48px;
-    margin-bottom: 16px;
+    font-size: 64px;
+    margin-bottom: 24px;
 }
 
 .persona-empty-state__title {
-    font-size: 18px;
-    font-weight: 600;
+    font-size: 20px;
+    font-weight: 700;
     color: var(--tg-theme-text-color);
-    margin: 0 0 8px 0;
+    margin: 0 0 12px 0;
 }
 
 .persona-empty-state__text {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--tg-theme-hint-color);
     margin: 0;
 }
