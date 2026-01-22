@@ -192,7 +192,7 @@ function AuthenticatedApp() {
     <SocialCardLayout activeTab={getActiveTab()} onTabChange={handleTabChange}>
 
       {/* View Content */}
-      <div className="h-full overflow-y-auto overflow-x-hidden">
+      <div className="h-full w-full overflow-y-auto overflow-x-hidden">
         {viewMode === 'profile' && (
           <ProfileTab
             onSignOut={() => setShowLogoutDialog(true)}
