@@ -32,6 +32,8 @@
 
 .persona-card {
     position: relative;
+    /* Full width within grid cell */
+    width: 100%;
     /* Taller aspect ratio for better visibility */
     aspect-ratio: 4 / 5;
     min-height: 280px;
