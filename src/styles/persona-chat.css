@@ -12,7 +12,11 @@
 .persona-chat {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    /* Use viewport height for proper fill */
+    height: 100vh;
+    min-height: 100%;
+    width: 100%;
+    box-sizing: border-box;
     background-color: var(--tg-theme-bg-color);
 }
 
@@ -348,13 +352,16 @@
    ============================================================================ */
 
 .chat-empty {
-    flex: 1;
+    /* Don't take full height - allow input to show */
+    flex: 0 1 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 24px;
+    padding: 60px 24px;
     text-align: center;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 .chat-empty__avatar {
