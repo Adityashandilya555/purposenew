@@ -1,0 +1,201 @@
+/**
+ * persona-grid.css
+ * 
+ * Styles for Character.ai-style persona card grid.
+ * Mobile-first responsive design with gradient overlays.
+ */
+
+/* ============================================================================
+   PERSONA GRID CONTAINER
+   ============================================================================ */
+
+.persona-grid {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    grid-template-columns: repeat(2, 1fr);
+    /* Default: 2 columns for mobile */
+}
+
+@media (min-width: 480px) {
+    .persona-grid {
+        grid-template-columns: repeat(2, 1fr);
+        /* Tablet: 2 columns */
+    }
+}
+
+@media (min-width: 768px) {
+    .persona-grid {
+        grid-template-columns: repeat(3, 1fr);
+        /* Desktop: 3 columns */
+        gap: 16px;
+    }
+}
+
+/* ============================================================================
+   PERSONA CARD
+   ============================================================================ */
+
+.persona-card {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    border-radius: 16px;
+    overflow: hidden;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+    background-color: var(--tg-theme-secondary-bg-color);
+}
+
+.persona-card:active {
+    transform: scale(0.97);
+}
+
+.persona-card:hover {
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Background image */
+.persona-card__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Gradient overlay */
+.persona-card__overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top,
+            rgba(0, 0, 0, 0.95) 0%,
+            rgba(0, 0, 0, 0.5) 40%,
+            rgba(0, 0, 0, 0.2) 70%,
+            transparent 100%);
+}
+
+/* Placeholder for cards without images */
+.persona-card__placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 48px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+/* Content positioned at bottom */
+.persona-card__content {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 16px;
+    z-index: 2;
+}
+
+.persona-card__name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0 0 4px 0;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.persona-card__tagline {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ============================================================================
+   LOADING SKELETON
+   ============================================================================ */
+
+.persona-skeleton {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--tg-theme-secondary-bg-color);
+}
+
+.persona-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+            transparent 0%,
+            rgba(255, 255, 255, 0.08) 50%,
+            transparent 100%);
+    animation: skeleton-shimmer 1.5s infinite;
+}
+
+@keyframes skeleton-shimmer {
+    0% {
+        transform: translateX(-100%);
+    }
+
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+/* ============================================================================
+   GRID HEADER
+   ============================================================================ */
+
+.persona-grid-header {
+    padding: 16px 16px 0;
+}
+
+.persona-grid-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--tg-theme-text-color);
+    margin: 0 0 4px 0;
+}
+
+.persona-grid-subtitle {
+    font-size: 14px;
+    color: var(--tg-theme-hint-color);
+    margin: 0;
+}
+
+/* ============================================================================
+   EMPTY STATE
+   ============================================================================ */
+
+.persona-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 24px;
+    text-align: center;
+}
+
+.persona-empty-state__icon {
+    font-size: 48px;
+    margin-bottom: 16px;
+}
+
+.persona-empty-state__title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--tg-theme-text-color);
+    margin: 0 0 8px 0;
+}
+
+.persona-empty-state__text {
+    font-size: 14px;
+    color: var(--tg-theme-hint-color);
+    margin: 0;
+}

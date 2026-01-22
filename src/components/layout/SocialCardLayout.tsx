@@ -23,7 +23,7 @@ interface SocialCardLayoutProps {
 }
 
 // Tab order for swipe navigation
-const TAB_ORDER: TabType[] = ['profile', 'mates', 'persona'];
+const TAB_ORDER: TabType[] = ['profile', 'persona'];
 
 export function SocialCardLayout({
     children,

@@ -1,137 +1,88 @@
 /**
  * PersonaTab.tsx
  * 
- * Read-only Persona card component for Telegram Mini App.
- * Visual clone of ProfileTab with hardcoded AI persona data.
- * Chat button opens the AI bot via Telegram deep link.
+ * Main PersonaTab component that shows a grid of AI personas.
+ * Clicking a persona opens a full-page chat interface.
  */
 
-import { MessageCircle, Share2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { useState } from 'react';
+import { PersonaGrid } from '../personas/PersonaGrid';
+import { PersonaChat } from '../personas/PersonaChat';
+import { Persona } from '../../types/persona';
 import '../../styles/native-overrides.css';
 import '../../types/telegram.d';
 
-// Hardcoded persona data
-const PERSONA_DATA = {
-    name: 'Atlas',
-    subtitle: 'AI Companion',
-    traits: ['Curious', 'Empathetic', 'Insightful', 'Creative', 'Thoughtful'],
-    bio: 'I\'m here to help you explore ideas, reflect on your thoughts, and discover new perspectives. Let\'s have a meaningful conversation.',
-    imageUrl: 'https://images.unsplash.com/photo-1676299081847-824916de030a?w=800&auto=format&fit=crop',
-    botUsername: 'atlas_companion_bot', // Replace with actual bot username
-};
+// Mock persona data (will be replaced by API)
+const MOCK_PERSONAS: Persona[] = [
+    {
+        id: '1',
+        name: 'Atlas',
+        tagline: 'Your Personal Travel Guide',
+        description: 'I help you discover amazing destinations, plan trips, and find hidden gems around the world.',
+        image_url: 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=800&auto=format&fit=crop',
+        character_type: 'travel',
+        is_active: true,
+        display_order: 1,
+        traits: ['Adventurous', 'Knowledgeable', 'Friendly', 'Detail-oriented'],
+    },
+    {
+        id: '2',
+        name: 'Foody',
+        tagline: 'Culinary Explorer & Food Critic',
+        description: 'From street food to fine dining, I\'ll help you discover delicious experiences everywhere.',
+        image_url: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&auto=format&fit=crop',
+        character_type: 'food',
+        is_active: true,
+        display_order: 2,
+        traits: ['Passionate', 'Descriptive', 'Inclusive', 'Adventurous'],
+    },
+    {
+        id: '3',
+        name: 'Cinemax',
+        tagline: 'Movie Buff & Entertainment Guide',
+        description: 'Your personal film critic ready to help you find your next favorite movie.',
+        image_url: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800&auto=format&fit=crop',
+        character_type: 'movies',
+        is_active: true,
+        display_order: 3,
+        traits: ['Enthusiastic', 'Knowledgeable', 'No-spoilers', 'Eclectic'],
+    },
+];
+
+type ViewMode = 'grid' | 'chat';
 
 export function PersonaTab() {
-    // Haptic feedback helper
-    const triggerHaptic = () => {
-        try {
-            window.Telegram?.WebApp?.HapticFeedback?.impactOccurred('light');
-        } catch (e) {
-            // Haptic not available
-        }
+    const [viewMode, setViewMode] = useState<ViewMode>('grid');
+    const [selectedPersona, setSelectedPersona] = useState<Persona | null>(null);
+    const [isLoading] = useState(false);
+
+    const handlePersonaSelect = (persona: Persona) => {
+        setSelectedPersona(persona);
+        setViewMode('chat');
     };
 
-    // Handle Chat - opens Telegram bot
-    const handleChat = () => {
-        triggerHaptic();
-        const botUrl = `https://t.me/${PERSONA_DATA.botUsername}`;
-
-        try {
-            if (window.Telegram?.WebApp?.openTelegramLink) {
-                window.Telegram.WebApp.openTelegramLink(botUrl);
-            } else {
-                // Fallback for web browser testing
-                window.open(botUrl, '_blank');
-            }
-        } catch (error) {
-            console.error('Chat open error:', error);
-            toast.error('Unable to open chat. Please try again.');
-        }
+    const handleBackToGrid = () => {
+        setViewMode('grid');
+        setSelectedPersona(null);
     };
 
-    // Handle Share
-    const handleShare = async () => {
-        triggerHaptic();
-        const shareText = `Chat with ${PERSONA_DATA.name} on Telegram!`;
-        const botUrl = `https://t.me/${PERSONA_DATA.botUsername}`;
+    // Show chat view if persona is selected
+    if (viewMode === 'chat' && selectedPersona) {
+        return (
+            <PersonaChat
+                persona={selectedPersona}
+                onBack={handleBackToGrid}
+            />
+        );
+    }
 
-        try {
-            if (window.Telegram?.WebApp?.shareUrl) {
-                window.Telegram.WebApp.shareUrl(botUrl, shareText);
-            } else if (navigator.share) {
-                await navigator.share({ title: shareText, url: botUrl });
-            } else {
-                await navigator.clipboard.writeText(botUrl);
-                toast.success('Bot link copied to clipboard!');
-            }
-        } catch (error) {
-            console.error('Share error:', error);
-        }
-    };
-
+    // Show persona grid
     return (
-        <div className="native-profile-container">
-            {/* Persona Card */}
-            <div className="native-profile-card">
-                {/* Image Section */}
-                <div className="native-profile-image">
-                    <img
-                        src={PERSONA_DATA.imageUrl}
-                        alt={PERSONA_DATA.name}
-                    />
-                </div>
-
-                {/* Content Section */}
-                <div className="native-profile-content">
-                    {/* Name */}
-                    <div>
-                        <h1 className="native-profile-name">
-                            {PERSONA_DATA.name}
-                        </h1>
-                        <p className="native-profile-subtitle">
-                            {PERSONA_DATA.subtitle}
-                        </p>
-                    </div>
-
-                    {/* Trait Pills */}
-                    <div className="native-pill-grid">
-                        {PERSONA_DATA.traits.map((trait: string) => (
-                            <span key={trait} className="native-trait-pill">
-                                {trait}
-                            </span>
-                        ))}
-                    </div>
-
-                    {/* Bio Section */}
-                    <div>
-                        <h2 className="native-profile-about-title">About Me</h2>
-                        <p className="native-profile-about-text">
-                            {PERSONA_DATA.bio}
-                        </p>
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div style={{ display: 'flex', gap: '12px', marginTop: 'auto' }}>
-                        <button
-                            type="button"
-                            onClick={handleChat}
-                            className="native-action-btn native-action-btn--primary"
-                        >
-                            <MessageCircle style={{ width: '18px', height: '18px' }} />
-                            Chat
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleShare}
-                            className="native-action-btn native-action-btn--primary"
-                        >
-                            <Share2 style={{ width: '18px', height: '18px' }} />
-                            Share
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <PersonaGrid
+            personas={MOCK_PERSONAS}
+            isLoading={isLoading}
+            onPersonaSelect={handlePersonaSelect}
+        />
     );
 }
 

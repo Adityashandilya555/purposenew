@@ -19,7 +19,7 @@ import type { TabType } from './components/navigation';
 import { logoutCleanup } from './lib/purposeRoomService';
 // Feed/Threads/Strings removed - Mates tab Coming Soon
 
-type ViewMode = 'profile' | 'purpose' | 'feed';
+type ViewMode = 'profile' | 'purpose';
 
 interface Thread {
   id: number;
@@ -170,9 +170,6 @@ function AuthenticatedApp() {
       case 'profile':
         setViewMode('profile');
         break;
-      case 'mates':
-        setViewMode('feed');
-        break;
       case 'persona':
         setViewMode('purpose');
         break;
@@ -184,8 +181,6 @@ function AuthenticatedApp() {
     switch (viewMode) {
       case 'profile':
         return 'profile';
-      case 'feed':
-        return 'mates';
       case 'purpose':
         return 'persona';
       default:
@@ -207,19 +202,6 @@ function AuthenticatedApp() {
         {viewMode === 'purpose' && (
           <PersonaTab />
         )}
-
-        {viewMode === 'feed' && (
-          <div className="native-profile-container">
-            <div className="native-profile-card" style={{ justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
-              <div className="text-center p-8">
-                <div className="text-6xl mb-6">👥</div>
-                <h2 className="native-profile-name" style={{ marginBottom: '12px' }}>Mates Coming Soon</h2>
-                <p className="native-profile-subtitle">Connect with like-minded people</p>
-              </div>
-            </div>
-          </div>
-        )}
-
 
       </div>
 
