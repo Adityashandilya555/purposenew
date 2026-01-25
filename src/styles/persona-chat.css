@@ -177,12 +177,25 @@
     gap: 4px;
 }
 
+@keyframes message-pop-in {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
 .chat-message__bubble {
     padding: 12px 16px;
     font-size: 15px;
     line-height: 1.4;
     word-wrap: break-word;
     white-space: pre-wrap;
+    animation: message-pop-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
 .chat-message--user .chat-message__bubble {

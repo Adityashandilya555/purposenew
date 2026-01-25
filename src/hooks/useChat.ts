@@ -90,75 +90,66 @@ export function useChat(
     }, []);
 
     const sendMessage = useCallback(
-        (content: string) => {
-            if (!persona || !content.trim() || streaming) return;
+        async (content: string) => {
+            if (!persona || !content.trim() || loading || streaming) return;
 
-            setError(null);
-            setStreaming(true);
-            streamingMessageRef.current = '';
-
-            // Add user message immediately (optimistic update)
+            // Add user message immediately
             const userMessage: Message = {
-                id: `temp-user-${Date.now()}`,
-                conversation_id: '',
+                id: Date.now().toString(),
                 role: 'user',
-                content: content.trim(),
+                content,
                 created_at: new Date().toISOString(),
+                conversation_id: 'temp',
             };
+
             setMessages((prev) => [...prev, userMessage]);
+            setStreaming(true);
+            setError(null);
 
-            // Add placeholder for assistant message
-            const assistantPlaceholderId = `temp-assistant-${Date.now()}`;
-            const assistantMessage: Message = {
-                id: assistantPlaceholderId,
-                conversation_id: '',
-                role: 'persona',
-                content: '',
-                created_at: new Date().toISOString(),
-            };
-            setMessages((prev) => [...prev, assistantMessage]);
+            // Add temp assistant message for streaming
+            const tempId = `temp-assistant-${Date.now()}`;
+            setMessages((prev) => [
+                ...prev,
+                {
+                    id: tempId,
+                    role: 'persona',
+                    content: '', // Start empty for streaming
+                    created_at: new Date().toISOString(),
+                    conversation_id: 'temp',
+                },
+            ]);
 
+            // Callback for stream events
             const handleEvent = (event: StreamEvent) => {
-                switch (event.type) {
-                    case 'token':
-                        if (event.content) {
-                            streamingMessageRef.current += event.content;
-                            setMessages((prev) =>
-                                prev.map((msg) =>
-                                    msg.id === assistantPlaceholderId
-                                        ? { ...msg, content: streamingMessageRef.current }
-                                        : msg
-                                )
-                            );
-                        }
-                        break;
-
-                    case 'tool_call':
-                        if (event.tool_name && onToolCall) {
-                            onToolCall(event.tool_name, event.tool_input || {});
-                        }
-                        break;
-
-                    case 'complete':
-                        if (event.message) {
-                            // Replace placeholder with real message
-                            setMessages((prev) =>
-                                prev.map((msg) =>
-                                    msg.id === assistantPlaceholderId ? event.message! : msg
-                                )
-                            );
-                        }
-                        setStreaming(false);
-                        break;
-
-                    case 'error':
-                        setError(event.error || 'Stream error');
-                        setStreaming(false);
-                        // Remove placeholder on error
+                if (event.type === 'token') {
+                    setMessages((prev) =>
+                        prev.map((msg) =>
+                            msg.id === tempId
+                                ? { ...msg, content: msg.content + (event.content || '') }
+                                : msg
+                        )
+                    );
+                } else if (event.type === 'tool_call') {
+                    // Could show tool call indicator here
+                    console.log('Tool called:', event.tool_name, event.tool_input);
+                    if (event.tool_name && onToolCall) {
+                        onToolCall(event.tool_name, event.tool_input || {});
+                    }
+                } else if (event.type === 'tool_result') {
+                    // Could show tool result here
+                    console.log('Tool result:', event.tool_name, event.content);
+                } else if (event.type === 'complete') {
+                    if (event.message) {
+                        // Replace temp message with real one
                         setMessages((prev) =>
-                            prev.filter((msg) => msg.id !== assistantPlaceholderId)
+                            prev.map((msg) => (msg.id === tempId ? event.message! : msg))
                         );
-                        break;
+                    }
+                    setStreaming(false);
+                    // Refresh history to ensure sync? Not strictly needed if state is managed well
+                } else if (event.type === 'error') {
+                    setError(event.error || 'Unknown streaming error');
+                    setStreaming(false);
                 }
             };
 
@@ -166,10 +157,14 @@ export function useChat(
                 console.error('Stream error:', err);
                 setError(err.message);
                 setStreaming(false);
-                // Remove placeholder on error
-                setMessages((prev) =>
-                    prev.filter((msg) => msg.id !== assistantPlaceholderId)
-                );
+                // Remove temp message on error if it's empty
+                setMessages((prev) => {
+                    const last = prev[prev.length - 1];
+                    if (last.id === tempId && !last.content) {
+                        return prev.slice(0, -1);
+                    }
+                    return prev;
+                });
             };
 
             // Start streaming - always use test endpoint for now (no Telegram auth required)
@@ -178,21 +173,22 @@ export function useChat(
                 persona.id,
                 content.trim(),
                 handleEvent,
-                handleError
+                handleError,
+                onToolCall
             );
         },
-        [persona, streaming, useMock, onToolCall]
+        [persona, loading, streaming, onToolCall]
     );
 
     const clearHistory = useCallback(async () => {
-        if (!persona) return;
+        if (!persona?.id) return;
 
         try {
-            if (!useMock) {
-                await clearChatHistory(persona.id);
-            }
+            // The original code had a useMock check here, but the provided snippet removes it.
+            // Assuming the intent is to always clear history if persona.id exists.
+            await clearChatHistory(persona.id);
             setMessages([]);
-            setError(null);
+            setError(null); // Clear any existing error
         } catch (err) {
             console.error('Failed to clear history:', err);
             setError(err instanceof Error ? err.message : 'Failed to clear history');

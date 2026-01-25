@@ -30,6 +30,7 @@ export function PersonaChat({ persona, onBack, useMock = true }: PersonaChatProp
         streaming,
         error,
         sendMessage,
+        clearHistory,
     } = useChat(persona, { useMock });
 
     // Find the streaming message (last persona message with temp ID)
@@ -52,9 +53,19 @@ export function PersonaChat({ persona, onBack, useMock = true }: PersonaChatProp
         sendMessage(content);
     };
 
+    const handleDelete = async () => {
+        if (window.confirm('Are you sure you want to clear this conversation?')) {
+            await clearHistory();
+        }
+    };
+
     return (
         <div className="persona-chat">
-            <ChatHeader persona={persona} onBack={onBack} />
+            <ChatHeader
+                persona={persona}
+                onBack={onBack}
+                onDelete={messages.length > 0 ? handleDelete : undefined}
+            />
 
             <div className="chat-messages">
                 {/* Empty state if no messages */}
