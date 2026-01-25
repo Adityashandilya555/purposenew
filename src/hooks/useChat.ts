@@ -68,7 +68,9 @@ export function useChat(
                 console.error('Failed to load chat history:', err);
                 // Don't show error for 401 - just start fresh (no auth available)
                 const errorMessage = err instanceof Error ? err.message : '';
-                if (!errorMessage.includes('401') && !errorMessage.includes('Unauthorized')) {
+                if (!errorMessage.includes('401') &&
+                    !errorMessage.includes('Unauthorized') &&
+                    !errorMessage.includes('Telegram authentication required')) {
                     setError(errorMessage || 'Failed to load history');
                 }
                 setMessages([]);
