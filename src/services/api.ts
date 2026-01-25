@@ -14,7 +14,7 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api'
 function getInitData(): string | null {
     try {
         const { initDataRaw } = retrieveLaunchParams();
-        return initDataRaw || null;
+        return (initDataRaw as string | undefined) || null;
     } catch {
         // Not in Telegram environment
         return null;
