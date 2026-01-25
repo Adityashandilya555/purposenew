@@ -1,18 +1,16 @@
-/**
- * ChatMessage.tsx
- * 
- * Individual message bubble for user and persona messages.
- * Supports streaming indicator for messages being generated.
- */
-
+import { useRef, useEffect } from 'react';
 import { Message, Persona } from '../../types/persona';
 import type { Persona as ApiPersona, Message as ApiMessage } from '../../services/api';
+import { useTypewriter } from '../../hooks/useTypewriter';
 
 interface ChatMessageProps {
     message: Message;
     persona: Persona;
     isStreaming?: boolean;
+    animateOnMount?: boolean;
 }
+
+// ... helpers restored
 
 /**
  * Generate placeholder gradient based on name
@@ -36,12 +34,27 @@ function formatTime(dateString: string): string {
     });
 }
 
-export function ChatMessage({ message, persona, isStreaming }: ChatMessageProps) {
+export function ChatMessage({ message, persona, isStreaming, animateOnMount }: ChatMessageProps) {
     const isUser = message.role === 'user';
+    const bottomRef = useRef<HTMLDivElement>(null);
 
     // Get user info from Telegram
     const telegramUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
     const userName = telegramUser?.first_name || 'You';
+
+    // Typewriter effect
+    // Enable if streaming OR if we want to animate on mount (for fresh completed messages)
+    const shouldAnimate = isStreaming || animateOnMount;
+    // Note: useTypewriter will effectively act as "animate" if enabled.
+    // However, if message content is static, it will type it out from start.
+    const displayedContent = useTypewriter(message.content, 15, !!shouldAnimate);
+
+    // Auto-scroll when content grows during streaming
+    useEffect(() => {
+        if (isStreaming && bottomRef.current) {
+            bottomRef.current.scrollIntoView({ behavior: 'auto', block: 'end' });
+        }
+    }, [displayedContent, isStreaming]);
 
     return (
         <div className={`chat-message chat-message--${isUser ? 'user' : 'persona'}`}>
@@ -83,12 +96,17 @@ export function ChatMessage({ message, persona, isStreaming }: ChatMessageProps)
             {/* Message content */}
             <div className="chat-message__content">
                 <div className={`chat-message__bubble ${isStreaming ? 'chat-message__bubble--streaming' : ''}`}>
-                    {message.content}
+                    {/* Render newlines properly */}
+                    {shouldAnimate ? displayedContent : message.content}
                 </div>
-                <span className="chat-message__time">
-                    {formatTime(message.created_at)}
-                </span>
+                {!isStreaming && (
+                    <span className="chat-message__time">
+                        {formatTime(message.created_at)}
+                    </span>
+                )}
             </div>
+            {/* Helper for autoscroll during typing */}
+            {isStreaming && <div ref={bottomRef} style={{ width: 0, height: 0 }} />}
         </div>
     );
 }
