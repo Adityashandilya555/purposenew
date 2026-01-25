@@ -43,14 +43,7 @@ export function PersonaChat({ persona, onBack, useMock = true }: PersonaChatProp
     // Watch for streaming start to trigger thinking phase
     useEffect(() => {
         if (streaming) {
-            // Only start thinking if we haven't already started (or redundant check)
-            // and if we don't have partial content yet (new stream)
-            // The `hasResponseContent` check is not directly used in the `if` condition below,
-            // but it's good to keep it for context if needed later.
-            const hasResponseContent = messages.some(m => m.id.startsWith('temp-assistant-') && m.content.length > 0);
-
-            // When streaming starts, we always want to initiate the thinking phase
-            // and reset the minimum time passed.
+            // Only start thinking if we haven't already started
             setIsThinking(true);
             setMinTimePassed(false);
 
@@ -59,37 +52,25 @@ export function PersonaChat({ persona, onBack, useMock = true }: PersonaChatProp
             thinkingTimeoutRef.current = setTimeout(() => {
                 setMinTimePassed(true);
             }, 1500); // Enforce 1.5s thinking time
-        } else {
-            // If streaming stops, ensure thinking is off and clear any pending timeout
-            if (thinkingTimeoutRef.current) {
-                clearTimeout(thinkingTimeoutRef.current);
-                thinkingTimeoutRef.current = null;
-            }
-            setIsThinking(false);
-            setMinTimePassed(false); // Reset for the next turn
         }
+        // NOTE: We DO NOT turn off thinking here when streaming ends. 
+        // We let the minTimePassed logic logic handle it below.
     }, [streaming]);
 
     // Effect to transition from thinking to showing message
     useEffect(() => {
         // If we are thinking, and min time passed...
         if (isThinking && minTimePassed) {
-            // AND we have content (either streaming or done)
-            // check if there is a temp message with content OR a new real message (length increased)
-            // Ideally just check if we are settled or have chars.
+            // If streaming is still going, we just stop thinking and show the stream.
+            // If streaming is DONE, we stop thinking and show the final message.
+            // Basically, once time passes, we stop thinking.
+            // BUT, if streaming is active but has NO content yet, we should keep thinking?
+            // No, usually we want to show '...' until content arrives.
+            // Let's stick to simple: Time passed -> Show what we have.
 
-            // Should we wait for content?
-            // If streaming is false, it means we are done -> Show
-            // If streaming is true, wait for at least some content?
-            const streamingWithContent = messages.some(m => m.id.startsWith('temp-assistant-') && m.content.length > 0);
-            const isDone = !streaming;
-
-            if (streamingWithContent || isDone) {
-                setIsThinking(false);
-                // Reset minTimePassed for next turn not needed until next stream starts
-            }
+            setIsThinking(false);
         }
-    }, [isThinking, minTimePassed, streaming, messages]);
+    }, [isThinking, minTimePassed, streaming]); // removed messages dependency to avoid flickering
 
     // Cleanup timeout
     useEffect(() => {
@@ -104,9 +85,28 @@ export function PersonaChat({ persona, onBack, useMock = true }: PersonaChatProp
         ? messages.find(m => m.id.startsWith('temp-assistant-'))
         : null;
 
-    // Filter out the streaming message from regular messages
-    // logic: show streaming message ONLY if we are NOT thinking
-    const displayMessages = messages.filter(m => !m.id.startsWith('temp-assistant-'));
+    // Logic to determine what to show
+    // We are "Thinking" if isThinking state is true.
+    const showThinking = isThinking;
+
+    // We show the streaming bubble if we are Streaming AND NOT Thinking.
+    const showStreamingBubble = streaming && !isThinking;
+
+    // Filter messages for display
+    // 1. Hide temp streaming messages (standard)
+    // 2. Hide the FINAL message if we are still "Thinking" but streaming finished early.
+    const displayMessages = messages.filter(m => {
+        // Always hide temp messages (they are shown via streamingMessage or not at all)
+        if (m.id.startsWith('temp-assistant-')) return false;
+
+        // precise check: if we are thinking, and this is the very last message, and it's from persona.
+        // It means we finished streaming but are still enforcing the delay.
+        if (showThinking && !streaming && m === messages[messages.length - 1] && m.role === 'persona') {
+            return false;
+        }
+
+        return true;
+    });
 
     // Scroll to bottom when messages change
     useEffect(() => {
@@ -200,7 +200,7 @@ export function PersonaChat({ persona, onBack, useMock = true }: PersonaChatProp
 
             <div className="chat-messages">
                 {/* Empty state if no messages */}
-                {messages.length === 0 && !loading && !streaming && (
+                {messages.length === 0 && !loading && !streaming && !showThinking && (
                     <div className="chat-empty">
                         {persona.image_url ? (
                             <img
@@ -264,16 +264,13 @@ export function PersonaChat({ persona, onBack, useMock = true }: PersonaChatProp
                     />
                 ))}
 
-                {/* VISUAL STATE LOGIC: 
-                    If streaming AND isThinking -> Show TypingIndicator
-                    If streaming AND !isThinking -> Show StreamingMessage (Chat Bubble)
-                */}
+                {/* VISUAL STATE LOGIC */}
 
-                {streaming && isThinking && (
+                {showThinking && (
                     <TypingIndicator persona={persona} />
                 )}
 
-                {streaming && !isThinking && streamingMessage && (
+                {showStreamingBubble && streamingMessage && (
                     <ChatMessage
                         message={{
                             ...streamingMessage,
