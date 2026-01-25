@@ -10,6 +10,15 @@
    ============================================================================ */
 
 .persona-chat {
+    /* Fixed position to cover the entire screen (including bottom nav) */
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1000;
+    /* Higher than BottomNav (100) */
+
     display: flex;
     flex-direction: column;
     /* Use dynamic viewport height for mobile */
