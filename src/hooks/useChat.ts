@@ -167,10 +167,33 @@ export function useChat(
                 });
             };
 
-            // Start streaming
-            // Respect the useMock flag to choose between real (auth required) and test (no auth) endpoints
-            // Note: streamChat and streamChatTest do not currently support onToolCall in api.ts signature
-            const streamFn = useMock ? streamChatTest : streamChat;
+            // Determine which endpoint to use
+            // 1. If useMock is true -> Use test endpoint
+            // 2. If valid Telegram auth is present -> Use real endpoint
+            // 3. If no Telegram auth (browser dev) -> Fallback to test endpoint
+
+            let hasTelegramAuth = false;
+            try {
+                // Check if we can get initData
+                // We need to import this or just try-catch logic here if we don't want to import sdk
+                // But looking at imports, we don't import sdk here yet.
+                // Let's rely on window object or similar if we want to avoid new import, 
+                // OR better: Assume if we are in Telegram, api.ts handles it.
+                // But we need to choose the function.
+
+                // Let's modify the condition:
+                // If we use streamChat (real), it might fail with 401. 
+                // BUT we can't catch the 401 easily inside the abort controller flow before it happens.
+
+                // Safest: Check window.Telegram.WebApp.initData
+                const initData = window.Telegram?.WebApp?.initData;
+                hasTelegramAuth = !!initData;
+            } catch (e) {
+                hasTelegramAuth = false;
+            }
+
+            const shouldUseTest = useMock || !hasTelegramAuth;
+            const streamFn = shouldUseTest ? streamChatTest : streamChat;
 
             abortControllerRef.current = streamFn(
                 persona.id,
