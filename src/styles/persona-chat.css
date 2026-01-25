@@ -12,8 +12,10 @@
 .persona-chat {
     display: flex;
     flex-direction: column;
-    /* Use viewport height for proper fill */
+    /* Use dynamic viewport height for mobile */
+    height: 100dvh;
     height: 100vh;
+    /* Fallback */
     min-height: 100%;
     width: 100%;
     box-sizing: border-box;

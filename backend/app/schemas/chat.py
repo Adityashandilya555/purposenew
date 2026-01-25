@@ -53,7 +53,7 @@ class ChatHistoryResponse(BaseModel):
 class ChatRequest(BaseModel):
     """Request schema for sending a chat message."""
     content: str = Field(..., min_length=1, max_length=4000)
-    persona_id: str
+    persona_id: Optional[str] = None  # Optional since it's in the path
 
 
 class StreamEvent(BaseModel):

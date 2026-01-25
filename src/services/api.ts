@@ -181,7 +181,10 @@ export function streamChat(
             'Content-Type': 'application/json',
             ...(initData ? { Authorization: `tma ${initData}` } : {}),
         },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({
+            content,
+            persona_id: personaId
+        }),
         signal: controller.signal,
     })
         .then(async (response) => {
@@ -245,7 +248,10 @@ export function streamChatTest(
     fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({
+            content,
+            persona_id: personaId
+        }),
         signal: controller.signal,
     })
         .then(async (response) => {
