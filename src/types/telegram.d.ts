@@ -62,6 +62,9 @@ declare global {
                 ready?: () => void;
                 isExpanded?: boolean;
 
+                // Init data
+                initData?: string;
+
                 // Init data (user info)
                 initDataUnsafe?: {
                     user?: {
