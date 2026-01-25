@@ -18,15 +18,31 @@ class PersonaRepository:
     
     @staticmethod
     async def get_all_active() -> List[dict]:
-        """Get all active personas ordered by display_order."""
+        """Get all active personas ordered by name."""
         try:
+            # Query using actual database column names
             response = supabase_client.table(PersonaRepository.TABLE_NAME)\
-                .select("id, name, tagline, description, image_url, character_type, traits, display_order, is_active")\
+                .select("id, name, description, avatar_url, character_type, traits, is_active, greeting_message")\
                 .eq("is_active", True)\
-                .order("display_order")\
+                .order("name")\
                 .execute()
             
-            return response.data or []
+            # Map database fields to expected frontend fields
+            personas = []
+            for row in (response.data or []):
+                personas.append({
+                    "id": row.get("id"),
+                    "name": row.get("name"),
+                    "tagline": row.get("greeting_message") or row.get("description", "")[:100] if row.get("description") else "Chat with me!",
+                    "description": row.get("description"),
+                    "image_url": row.get("avatar_url"),
+                    "character_type": row.get("character_type", "general"),
+                    "traits": row.get("traits", []),
+                    "is_active": row.get("is_active", True),
+                    "display_order": 0  # Not in DB, default to 0
+                })
+            
+            return personas
             
         except Exception as e:
             logger.error(f"Failed to fetch personas: {e}")
@@ -37,12 +53,28 @@ class PersonaRepository:
         """Get a persona by ID."""
         try:
             response = supabase_client.table(PersonaRepository.TABLE_NAME)\
-                .select("*")\
+                .select("id, name, description, avatar_url, character_type, traits, is_active, greeting_message, system_prompt")\
                 .eq("id", persona_id)\
                 .single()\
                 .execute()
             
-            return response.data
+            if not response.data:
+                return None
+            
+            row = response.data
+            # Map database fields to expected frontend fields
+            return {
+                "id": row.get("id"),
+                "name": row.get("name"),
+                "tagline": row.get("greeting_message") or row.get("description", "")[:100] if row.get("description") else "Chat with me!",
+                "description": row.get("description"),
+                "image_url": row.get("avatar_url"),
+                "character_type": row.get("character_type", "general"),
+                "traits": row.get("traits", []),
+                "is_active": row.get("is_active", True),
+                "display_order": 0,
+                "system_prompt": row.get("system_prompt", "You are a helpful assistant.")
+            }
             
         except Exception as e:
             if "PGRST116" in str(e):  # No rows found

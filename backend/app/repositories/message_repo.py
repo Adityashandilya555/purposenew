@@ -28,9 +28,12 @@ class MessageRepository:
     ) -> dict:
         """Create a new message."""
         try:
+            # Map 'persona' role to 'assistant' for database compatibility
+            db_role = "assistant" if role == "persona" else role
+            
             data = {
                 "conversation_id": conversation_id,
-                "role": role,
+                "role": db_role,
                 "content": content,
             }
             
@@ -39,7 +42,7 @@ class MessageRepository:
             if tool_input:
                 data["tool_input"] = tool_input
             if tool_output:
-                data["tool_output"] = tool_output
+                data["tool_result"] = tool_output  # DB column is tool_result, not tool_output
             
             response = supabase_client.table(MessageRepository.TABLE_NAME)\
                 .insert(data)\
@@ -48,7 +51,13 @@ class MessageRepository:
             if not response.data:
                 raise DatabaseError("create message", "No data returned")
             
-            return response.data[0]
+            # Map back to frontend expected format
+            result = response.data[0]
+            result["role"] = "persona" if result.get("role") == "assistant" else result.get("role")
+            if "tool_result" in result:
+                result["tool_output"] = result.pop("tool_result")
+            
+            return result
             
         except Exception as e:
             logger.error(f"Failed to create message: {e}")
