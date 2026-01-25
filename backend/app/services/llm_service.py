@@ -73,7 +73,14 @@ class LLMService:
         # Prepare tool definitions if provided
         tool_defs = None
         if tools:
-            tool_defs = [tool.to_openai_function() for tool in tools]
+            tool_defs = []
+            for tool in tools:
+                if isinstance(tool, dict):
+                    tool_defs.append(tool)
+                elif hasattr(tool, "to_openai_function"):
+                    tool_defs.append(tool.to_openai_function())
+                else:
+                    logger.warning(f"Skipping invalid tool definition: {tool}")
         
         stream = await self.groq_client.chat.completions.create(
             model=self.settings.groq_model,
