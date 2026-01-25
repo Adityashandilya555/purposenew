@@ -6,6 +6,7 @@
  */
 
 import { Message, Persona } from '../../types/persona';
+import type { Persona as ApiPersona, Message as ApiMessage } from '../../services/api';
 
 interface ChatMessageProps {
     message: Message;

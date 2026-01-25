@@ -61,6 +61,20 @@ declare global {
                 // Ready state
                 ready?: () => void;
                 isExpanded?: boolean;
+
+                // Init data (user info)
+                initDataUnsafe?: {
+                    user?: {
+                        id: number;
+                        first_name: string;
+                        last_name?: string;
+                        username?: string;
+                        photo_url?: string;
+                        language_code?: string;
+                    };
+                    auth_date?: number;
+                    hash?: string;
+                };
             };
         };
     }

@@ -8,53 +8,23 @@
 import { useState } from 'react';
 import { PersonaGrid } from '../personas/PersonaGrid';
 import { PersonaChat } from '../personas/PersonaChat';
+import { usePersonas } from '../../hooks/usePersonas';
 import { Persona } from '../../types/persona';
 import '../../styles/native-overrides.css';
 import '../../types/telegram.d';
 
-// Mock persona data (will be replaced by API)
-const MOCK_PERSONAS: Persona[] = [
-    {
-        id: '1',
-        name: 'Atlas',
-        tagline: 'Your Personal Travel Guide',
-        description: 'I help you discover amazing destinations, plan trips, and find hidden gems around the world.',
-        image_url: 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=800&auto=format&fit=crop',
-        character_type: 'travel',
-        is_active: true,
-        display_order: 1,
-        traits: ['Adventurous', 'Knowledgeable', 'Friendly', 'Detail-oriented'],
-    },
-    {
-        id: '2',
-        name: 'Foody',
-        tagline: 'Culinary Explorer & Food Critic',
-        description: 'From street food to fine dining, I\'ll help you discover delicious experiences everywhere.',
-        image_url: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=800&auto=format&fit=crop',
-        character_type: 'food',
-        is_active: true,
-        display_order: 2,
-        traits: ['Passionate', 'Descriptive', 'Inclusive', 'Adventurous'],
-    },
-    {
-        id: '3',
-        name: 'Cinemax',
-        tagline: 'Movie Buff & Entertainment Guide',
-        description: 'Your personal film critic ready to help you find your next favorite movie.',
-        image_url: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=800&auto=format&fit=crop',
-        character_type: 'movies',
-        is_active: true,
-        display_order: 3,
-        traits: ['Enthusiastic', 'Knowledgeable', 'No-spoilers', 'Eclectic'],
-    },
-];
-
 type ViewMode = 'grid' | 'chat';
+
+// Environment flag for using mock vs real API
+// Default: use real backend API (set VITE_USE_MOCK_API=true to use mock data)
+const USE_MOCK_API = import.meta.env.VITE_USE_MOCK_API === 'true';
 
 export function PersonaTab() {
     const [viewMode, setViewMode] = useState<ViewMode>('grid');
     const [selectedPersona, setSelectedPersona] = useState<Persona | null>(null);
-    const [isLoading] = useState(false);
+
+    // Use the usePersonas hook with mock fallback
+    const { personas, loading, error, refresh } = usePersonas(USE_MOCK_API);
 
     const handlePersonaSelect = (persona: Persona) => {
         setSelectedPersona(persona);
@@ -72,16 +42,28 @@ export function PersonaTab() {
             <PersonaChat
                 persona={selectedPersona}
                 onBack={handleBackToGrid}
+                useMock={USE_MOCK_API}
             />
+        );
+    }
+
+    // Show error state
+    if (error && personas.length === 0) {
+        return (
+            <div className="persona-error">
+                <p>Failed to load personas</p>
+                <button onClick={refresh}>Retry</button>
+            </div>
         );
     }
 
     // Show persona grid
     return (
         <PersonaGrid
-            personas={MOCK_PERSONAS}
-            isLoading={isLoading}
+            personas={personas}
+            isLoading={loading}
             onPersonaSelect={handlePersonaSelect}
+            onRefresh={refresh}
         />
     );
 }

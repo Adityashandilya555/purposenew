@@ -2,98 +2,54 @@
  * PersonaChat.tsx
  * 
  * Full-page chat interface for conversations with a persona.
- * Orchestrates header, messages, typing indicator, and input.
+ * Uses useChat hook for SSE streaming and message management.
  */
 
-import { useState, useRef, useEffect } from 'react';
-import { Persona, Message } from '../../types/persona';
+import { useRef, useEffect } from 'react';
 import { ChatHeader } from './ChatHeader';
 import { ChatMessage } from './ChatMessage';
 import { ChatInput } from './ChatInput';
 import { TypingIndicator } from './TypingIndicator';
+import { useChat } from '../../hooks/useChat';
+import type { Persona } from '../../services/api';
 import '../../styles/persona-chat.css';
 
 interface PersonaChatProps {
     persona: Persona;
     onBack: () => void;
+    useMock?: boolean;
 }
 
-// Mock responses for demo (will be replaced by API)
-const MOCK_RESPONSES: Record<string, string[]> = {
-    travel: [
-        "I'd love to help you plan an adventure! What kind of destination are you dreaming of - beach, mountains, city, or something more off the beaten path?",
-        "That sounds amazing! I've got some great recommendations. Are you looking for luxury, budget-friendly, or somewhere in between?",
-        "Perfect choice! Let me share some insider tips about that area. The best time to visit is during the shoulder season when crowds are smaller.",
-    ],
-    food: [
-        "Ooh, I'm excited to help you find something delicious! What are you in the mood for today?",
-        "Great taste! I know some fantastic spots. Are you looking for a casual meal or something more special?",
-        "Yum! Let me tell you about a hidden gem that locals love. The portion sizes are generous and the flavors are incredible!",
-    ],
-    movies: [
-        "A fellow film enthusiast! What genre are you in the mood for tonight?",
-        "Nice! Based on your taste, I think you'd really enjoy some recent releases. Any preference for runtime or vibe?",
-        "Oh, that's a fantastic choice! The cinematography alone is worth watching. Want me to suggest some similar films?",
-    ],
-    general: [
-        "Hello! I'm here to help. What would you like to chat about?",
-        "Interesting question! Let me think about that...",
-        "That's a great point. Here's what I think about it...",
-    ],
-};
-
-export function PersonaChat({ persona, onBack }: PersonaChatProps) {
-    const [messages, setMessages] = useState<Message[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
-    const [streamingContent, setStreamingContent] = useState('');
+export function PersonaChat({ persona, onBack, useMock = true }: PersonaChatProps) {
     const messagesEndRef = useRef<HTMLDivElement>(null);
-    const responseIndexRef = useRef(0);
+
+    // Use the chat hook for message management
+    const {
+        messages,
+        loading,
+        streaming,
+        error,
+        sendMessage,
+    } = useChat(persona, { useMock });
+
+    // Find the streaming message (last persona message with temp ID)
+    const streamingMessage = streaming
+        ? messages.find(m => m.id.startsWith('temp-assistant-'))
+        : null;
+
+    // Filter out the streaming message from regular messages
+    const displayMessages = streaming
+        ? messages.filter(m => !m.id.startsWith('temp-assistant-'))
+        : messages;
 
     // Scroll to bottom when messages change
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages, streamingContent]);
+    }, [messages]);
 
-    const handleSendMessage = async (content: string) => {
-        // Add user message
-        const userMessage: Message = {
-            id: `user-${Date.now()}`,
-            conversation_id: 'temp',
-            role: 'user',
-            content,
-            created_at: new Date().toISOString(),
-        };
-        setMessages(prev => [...prev, userMessage]);
-        setIsLoading(true);
-
-        // Simulate API call with typing delay
-        await new Promise(resolve => setTimeout(resolve, 1500 + Math.random() * 1000));
-
-        // Get mock response
-        const responses = MOCK_RESPONSES[persona.character_type] || MOCK_RESPONSES.general;
-        const responseContent = responses[responseIndexRef.current % responses.length];
-        responseIndexRef.current++;
-
-        // Simulate streaming by adding characters one by one
-        setIsLoading(false);
-        let currentContent = '';
-
-        for (const char of responseContent) {
-            currentContent += char;
-            setStreamingContent(currentContent);
-            await new Promise(resolve => setTimeout(resolve, 15 + Math.random() * 25));
-        }
-
-        // Add complete message
-        const personaMessage: Message = {
-            id: `persona-${Date.now()}`,
-            conversation_id: 'temp',
-            role: 'persona',
-            content: responseContent,
-            created_at: new Date().toISOString(),
-        };
-        setMessages(prev => [...prev, personaMessage]);
-        setStreamingContent('');
+    const handleSendMessage = (content: string) => {
+        if (!content.trim()) return;
+        sendMessage(content);
     };
 
     return (
@@ -102,7 +58,7 @@ export function PersonaChat({ persona, onBack }: PersonaChatProps) {
 
             <div className="chat-messages">
                 {/* Empty state if no messages */}
-                {messages.length === 0 && !isLoading && (
+                {messages.length === 0 && !loading && !streaming && (
                     <div className="chat-empty">
                         {persona.image_url ? (
                             <img
@@ -142,8 +98,22 @@ export function PersonaChat({ persona, onBack }: PersonaChatProps) {
                     </div>
                 )}
 
+                {/* Error state */}
+                {error && (
+                    <div className="chat-error">
+                        <p>⚠️ {error}</p>
+                    </div>
+                )}
+
+                {/* Loading history */}
+                {loading && messages.length === 0 && (
+                    <div className="chat-loading">
+                        <p>Loading chat history...</p>
+                    </div>
+                )}
+
                 {/* Messages */}
-                {messages.map((message) => (
+                {displayMessages.map((message) => (
                     <ChatMessage
                         key={message.id}
                         message={message}
@@ -152,22 +122,19 @@ export function PersonaChat({ persona, onBack }: PersonaChatProps) {
                 ))}
 
                 {/* Streaming message */}
-                {streamingContent && (
+                {streamingMessage && streamingMessage.content && (
                     <ChatMessage
                         message={{
+                            ...streamingMessage,
                             id: 'streaming',
-                            conversation_id: 'temp',
-                            role: 'persona',
-                            content: streamingContent,
-                            created_at: new Date().toISOString(),
                         }}
                         persona={persona}
                         isStreaming={true}
                     />
                 )}
 
-                {/* Typing indicator */}
-                {isLoading && !streamingContent && (
+                {/* Typing indicator (before streaming starts) */}
+                {streaming && (!streamingMessage || !streamingMessage.content) && (
                     <TypingIndicator persona={persona} />
                 )}
 
@@ -176,7 +143,7 @@ export function PersonaChat({ persona, onBack }: PersonaChatProps) {
 
             <ChatInput
                 placeholder={`Message ${persona.name}...`}
-                isDisabled={isLoading || !!streamingContent}
+                isDisabled={loading || streaming}
                 onSend={handleSendMessage}
             />
         </div>

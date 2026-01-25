@@ -13,13 +13,14 @@ interface PersonaGridProps {
     personas: Persona[];
     isLoading: boolean;
     onPersonaSelect: (persona: Persona) => void;
+    onRefresh?: () => void;
 }
 
 function SkeletonCard() {
     return <div className="persona-skeleton" />;
 }
 
-export function PersonaGrid({ personas, isLoading, onPersonaSelect }: PersonaGridProps) {
+export function PersonaGrid({ personas, isLoading, onPersonaSelect, onRefresh }: PersonaGridProps) {
     // Loading state
     if (isLoading) {
         return (
