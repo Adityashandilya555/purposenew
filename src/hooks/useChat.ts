@@ -167,14 +167,16 @@ export function useChat(
                 });
             };
 
-            // Start streaming - always use test endpoint for now (no Telegram auth required)
-            // In production with real Telegram, use: useMock ? streamChatTest : streamChat
-            abortControllerRef.current = streamChatTest(
+            // Start streaming
+            // Respect the useMock flag to choose between real (auth required) and test (no auth) endpoints
+            // Note: streamChat and streamChatTest do not currently support onToolCall in api.ts signature
+            const streamFn = useMock ? streamChatTest : streamChat;
+
+            abortControllerRef.current = streamFn(
                 persona.id,
                 content.trim(),
                 handleEvent,
-                handleError,
-                onToolCall
+                handleError
             );
         },
         [persona, loading, streaming, onToolCall]
