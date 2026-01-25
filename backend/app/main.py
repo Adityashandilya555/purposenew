@@ -62,11 +62,12 @@ def create_app() -> FastAPI:
         lifespan=lifespan
     )
     
-    # CORS Middleware
+    # CORS Middleware - Allow all origins in development
+    # In production, use: allow_origins=settings.allowed_origins_list
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.allowed_origins_list,
-        allow_credentials=True,
+        allow_origins=["*"],  # Allow all origins for development/testing
+        allow_credentials=False,  # Must be False when using "*"
         allow_methods=["*"],
         allow_headers=["*"],
     )
