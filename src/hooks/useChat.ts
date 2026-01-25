@@ -141,12 +141,26 @@ export function useChat(
                     // Could show tool result here
                     console.log('Tool result:', event.tool_name, event.content);
                 } else if (event.type === 'complete') {
-                    if (event.message) {
-                        // Replace temp message with real one
-                        setMessages((prev) =>
-                            prev.map((msg) => (msg.id === tempId ? event.message! : msg))
-                        );
-                    }
+                    // When streaming completes, finalize the message
+                    setMessages((prev) =>
+                        prev.map((msg) => {
+                            if (msg.id === tempId) {
+                                // If server sends a complete message object, use it
+                                if (event.message) {
+                                    return event.message;
+                                }
+                                // Otherwise, keep the accumulated content and generate a proper ID
+                                // Use the content from the complete event if available, otherwise keep what we have
+                                const finalContent = event.content || msg.content;
+                                return {
+                                    ...msg,
+                                    id: `msg-${Date.now()}`, // Replace temp ID with a permanent one
+                                    content: finalContent,
+                                };
+                            }
+                            return msg;
+                        })
+                    );
                     setStreaming(false);
                     // Refresh history to ensure sync? Not strictly needed if state is managed well
                 } else if (event.type === 'error') {
