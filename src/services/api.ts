@@ -137,7 +137,7 @@ export async function fetchPersona(personaId: string): Promise<Persona> {
 // ============================================
 
 /**
- * Fetch chat history for a persona
+ * Fetch chat history for a persona (requires Telegram auth)
  */
 export async function fetchChatHistory(
     personaId: string,
@@ -150,10 +150,37 @@ export async function fetchChatHistory(
 }
 
 /**
- * Clear chat history for a persona
+ * Fetch chat history for a persona (test endpoint, no auth required)
+ */
+export async function fetchChatHistoryTest(
+    personaId: string,
+    limit = 50,
+    offset = 0
+): Promise<ChatHistoryResponse> {
+    const url = `${API_BASE_URL}/chat/test/history/${personaId}?limit=${limit}&offset=${offset}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+    return response.json();
+}
+
+/**
+ * Clear chat history for a persona (requires Telegram auth)
  */
 export async function clearChatHistory(personaId: string): Promise<void> {
     await apiFetch(`/chat/history/${personaId}`, { method: 'DELETE' });
+}
+
+/**
+ * Clear chat history for a persona (test endpoint, no auth required)
+ */
+export async function clearChatHistoryTest(personaId: string): Promise<void> {
+    const url = `${API_BASE_URL}/chat/test/history/${personaId}`;
+    const response = await fetch(url, { method: 'DELETE' });
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
 }
 
 /**

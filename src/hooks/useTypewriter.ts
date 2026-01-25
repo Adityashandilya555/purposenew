@@ -9,6 +9,7 @@ import { useState, useEffect, useRef } from 'react';
 export function useTypewriter(text: string, speed: number = 15, enabled: boolean = true) {
     const [displayedText, setDisplayedText] = useState('');
     const indexRef = useRef(0);
+    const hapticCounterRef = useRef(0);
 
     useEffect(() => {
         if (!enabled) {
@@ -21,6 +22,7 @@ export function useTypewriter(text: string, speed: number = 15, enabled: boolean
         if (!text.startsWith(displayedText) && displayedText !== '') {
             setDisplayedText('');
             indexRef.current = 0;
+            hapticCounterRef.current = 0;
         }
 
         const intervalId = setInterval(() => {
@@ -29,10 +31,18 @@ export function useTypewriter(text: string, speed: number = 15, enabled: boolean
                 const nextChar = text.charAt(indexRef.current);
                 setDisplayedText((prev) => prev + nextChar);
                 indexRef.current += 1;
+                hapticCounterRef.current += 1;
 
-                // Trigger Haptic Feedback (Light Impact)
-                if (window.Telegram?.WebApp?.HapticFeedback) {
-                    window.Telegram.WebApp.HapticFeedback.impactOccurred('light');
+                // Trigger Haptic Feedback every 5 characters for subtler effect
+                // Use selectionChanged for a softer vibration
+                if (hapticCounterRef.current % 5 === 0) {
+                    try {
+                        if (window.Telegram?.WebApp?.HapticFeedback) {
+                            window.Telegram.WebApp.HapticFeedback.selectionChanged();
+                        }
+                    } catch (e) {
+                        // Haptic not available
+                    }
                 }
             } else {
                 clearInterval(intervalId);
@@ -44,3 +54,4 @@ export function useTypewriter(text: string, speed: number = 15, enabled: boolean
 
     return displayedText;
 }
+

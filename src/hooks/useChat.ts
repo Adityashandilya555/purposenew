@@ -7,9 +7,11 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { Persona, Message } from '../types/persona';
 import {
     fetchChatHistory,
+    fetchChatHistoryTest,
     streamChat,
     streamChatTest,
     clearChatHistory,
+    clearChatHistoryTest,
     type StreamEvent,
 } from '../services/api';
 
@@ -208,17 +210,23 @@ export function useChat(
     const clearHistory = useCallback(async () => {
         if (!persona?.id) return;
 
+        // Always clear local messages first for immediate UI feedback
+        setMessages([]);
+        setError(null);
+
+        // Then try to clear from backend
         try {
-            // The original code had a useMock check here, but the provided snippet removes it.
-            // Assuming the intent is to always clear history if persona.id exists.
-            await clearChatHistory(persona.id);
-            setMessages([]);
-            setError(null); // Clear any existing error
+            // Use test endpoint when in mock mode, regular endpoint otherwise
+            if (useMock) {
+                await clearChatHistoryTest(persona.id);
+            } else {
+                await clearChatHistory(persona.id);
+            }
         } catch (err) {
-            console.error('Failed to clear history:', err);
-            setError(err instanceof Error ? err.message : 'Failed to clear history');
+            // Log but don't show error to user - local clear succeeded
+            console.warn('Failed to clear history from backend (local clear succeeded):', err);
         }
-    }, [persona, useMock]);
+    }, [persona?.id, useMock]);
 
     const loadMore = useCallback(async () => {
         if (!persona || !hasMore || loading || useMock) return;

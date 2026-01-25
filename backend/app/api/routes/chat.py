@@ -243,3 +243,91 @@ async def test_stream_chat(
             }
     
     return EventSourceResponse(generate())
+
+
+# Test endpoint for getting chat history (no auth required)
+@router.get("/test/history/{persona_id}")
+async def test_get_chat_history(
+    persona_id: str,
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0)
+):
+    """
+    Test endpoint for fetching chat history (no auth required).
+    For development/testing purposes only.
+    """
+    test_user_id = 12345
+    
+    try:
+        result = await chat_service.get_chat_history(
+            user_id=test_user_id,
+            persona_id=persona_id,
+            limit=limit,
+            offset=offset
+        )
+        
+        # Convert to response format
+        conversation = None
+        if result["conversation"]:
+            conv = result["conversation"]
+            conversation = {
+                "id": conv["id"],
+                "user_id": conv["user_id"],
+                "persona_id": conv["character_id"],
+                "created_at": conv["created_at"].isoformat() if hasattr(conv["created_at"], 'isoformat') else conv["created_at"],
+                "updated_at": conv["updated_at"].isoformat() if hasattr(conv["updated_at"], 'isoformat') else conv["updated_at"],
+                "message_count": conv.get("message_count", 0)
+            }
+        
+        messages = [
+            {
+                "id": msg["id"],
+                "conversation_id": msg["conversation_id"],
+                "role": msg["role"],
+                "content": msg["content"],
+                "created_at": msg["created_at"].isoformat() if hasattr(msg["created_at"], 'isoformat') else msg["created_at"],
+            }
+            for msg in result["messages"]
+        ]
+        
+        return {
+            "conversation": conversation,
+            "messages": messages,
+            "has_more": result["has_more"]
+        }
+        
+    except Exception as e:
+        logger.error(f"Test get history error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Test endpoint for clearing chat history (no auth required)
+@router.delete("/test/history/{persona_id}")
+async def test_clear_chat_history(
+    persona_id: str,
+    request: Request
+):
+    """
+    Test endpoint for clearing chat history (no auth required).
+    For development/testing purposes only.
+    """
+    test_user_id = 12345
+    
+    try:
+        success = await chat_service.clear_chat_history(
+            user_id=test_user_id,
+            persona_id=persona_id
+        )
+        
+        if success:
+            return {"status": "success", "message": "Chat history cleared"}
+        else:
+            raise HTTPException(status_code=500, detail="Failed to clear chat history")
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Test clear history error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
